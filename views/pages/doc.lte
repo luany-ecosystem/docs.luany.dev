@@ -3,7 +3,9 @@
 @section('title', $page['title'] . ' — Luany')
 
 @section('body')
-<div class="docs">
+@php($updated = $page['updated'] ? explode('-', $page['updated']) : null)
+<div class="reading-progress" aria-hidden="true"><span data-reading-progress></span></div>
+<div class="docs" data-doc="{{ $locale }}/{{ $page['slug'] }}">
     <aside class="sidebar" data-sidebar>
         <nav aria-label="{{ $t['ui']['docs'] }}">
             @foreach($navigation as $section)
@@ -22,6 +24,26 @@
         <button type="button" class="docs-menu" data-toggle-sidebar>{!! icon('menu', 16, 2) !!} {{ $page['section'] }}</button>
         <p class="breadcrumb">{{ $page['section'] }}</p>
         <h1>{{ $page['title'] }}</h1>
+        <div class="doc-meta">
+            <p>
+                <span>{!! icon('clock', 15, 1.8) !!} {{ str_replace(':n', (string) $page['minutes'], $t['ui']['minutes']) }}</span>
+                @if($updated)
+                    <span>{{ str_replace(':date', (int) $updated[2] . ' ' . $t['ui']['months'][(int) $updated[1] - 1] . ' ' . $updated[0], $t['ui']['updated']) }}</span>
+                @endif
+            </p>
+            <div class="reading-tools" role="group" aria-label="{{ $t['ui']['reading_tools'] }}">
+                <button type="button" data-text-step="-1" title="{{ $t['ui']['text_smaller'] }}" aria-label="{{ $t['ui']['text_smaller'] }}"><span class="a-small">A</span></button>
+                <button type="button" data-text-step="1" title="{{ $t['ui']['text_larger'] }}" aria-label="{{ $t['ui']['text_larger'] }}"><span class="a-large">A</span></button>
+                <button type="button" data-reading-mode aria-pressed="false" title="{{ $t['ui']['reading_mode'] }}" aria-label="{{ $t['ui']['reading_mode'] }}"
+                        data-label-on="{{ $t['ui']['reading_mode_exit'] }}" data-label-off="{{ $t['ui']['reading_mode'] }}">
+                    <span class="when-off">{!! icon('expand', 16, 2) !!}</span><span class="when-on">{!! icon('collapse', 16, 2) !!}</span>
+                </button>
+            </div>
+        </div>
+        <div class="resume" data-resume hidden>
+            <a href="#" data-resume-link>{!! icon('arrow', 15, 2) !!} <span>{{ $t['ui']['resume'] }}:</span> <strong data-resume-title></strong></a>
+            <button type="button" data-resume-dismiss aria-label="{{ $t['ui']['dismiss'] }}">{!! icon('close', 15, 2) !!}</button>
+        </div>
         <article class="prose">
             {!! $page['html'] !!}
         </article>

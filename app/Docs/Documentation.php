@@ -15,6 +15,12 @@ use League\CommonMark\MarkdownConverter;
  */
 final class Documentation
 {
+    /** Bumped when render() changes, so cached pages are rendered again. */
+    private const RENDER_VERSION = 3;
+
+    /** Reading speed for the "N min" estimate (words of prose per minute; code is skimmed). */
+    private const WORDS_PER_MINUTE = 200;
+
     /** @var array<string, mixed>|null */
     private ?array $manifest = null;
 
@@ -97,13 +103,14 @@ final class Documentation
     public function page(string $locale, string $slug): array
     {
         $file   = $this->file($locale, $slug);
-        $cached = $this->cachePath . '/' . $locale . '-' . $slug . '-' . filemtime($file) . '.php';
+        $cached = $this->cachePath . '/' . $locale . '-' . $slug . '-' . filemtime($file) . '-r' . self::RENDER_VERSION . '.php';
 
         if (is_file($cached)) {
-            /** @var array{html: string, outline: list<array{level: int, id: string, text: string}>, title: string} $rendered */
+            /** @var array{html: string, outline: list<array{level: int, id: string, text: string}>, title: string, minutes: int, updated: ?string, tabs: bool} $rendered */
             $rendered = require $cached;
         } else {
             $rendered = $this->render((string) file_get_contents($file), $locale);
+            $rendered['updated'] = $this->lastChanged($locale . '/' . $slug . '.md');
             $this->store($cached, $rendered);
         }
 
@@ -117,6 +124,9 @@ final class Documentation
             'section' => $meta['section'],
             'html'    => $rendered['html'],
             'outline' => $rendered['outline'],
+            'minutes' => $rendered['minutes'],
+            'updated' => $rendered['updated'],
+            'tabs'    => $rendered['tabs'],
             'prev'    => $index > 0 ? array_intersect_key($pages[$index - 1], ['slug' => 1, 'title' => 1]) : null,
             'next'    => $index < count($pages) - 1 ? array_intersect_key($pages[$index + 1], ['slug' => 1, 'title' => 1]) : null,
         ];
@@ -194,7 +204,32 @@ final class Documentation
      */
     private function render(string $markdown, string $locale): array
     {
-        $html = $this->converter()->convert($markdown)->getContent();
+        // A fence marked "pt" (```php pt) is the Portuguese version of the
+        // block just above it: CommonMark keeps only the first word of the
+        // info string, so it becomes language-php-pt and is paired below.
+        $source = (string) preg_replace('/^(\s{0,3}(?:`{3,}|~{3,}))\s*([\w-]+)[ \t]+pt[ \t]*$/m', '$1$2-pt', $markdown);
+
+        $html = $this->converter()->convert($source)->getContent();
+
+        // Code blocks without a language stay plain text (no guessing by the highlighter).
+        $html = str_replace('<pre><code>', '<pre><code class="language-plaintext">', $html);
+
+        // English block followed by its Portuguese version → one block with tabs.
+        $tabs = false;
+        $html = (string) preg_replace_callback(
+            // (?:(?!</code>).)* never leaves its own block: no pairing across the text between two blocks.
+            '#<pre><code class="language-([\w-]+)">((?:(?!</code>).)*)</code></pre>\s*<pre><code class="language-\1-pt">((?:(?!</code>).)*)</code></pre>#s',
+            function (array $m) use (&$tabs): string {
+                $tabs = true;
+                return '<div class="code-tabs" data-code-tabs>'
+                    . '<pre data-variant="en"><code class="language-' . $m[1] . '">' . $m[2] . '</code></pre>'
+                    . '<pre data-variant="pt"><code class="language-' . $m[1] . '">' . $m[3] . '</code></pre>'
+                    . '</div>';
+            },
+            $html
+        );
+        // A "pt" block with no English block above it is shown as a normal block.
+        $html = (string) preg_replace('#<code class="language-([\w-]+)-pt">#', '<code class="language-$1">', $html);
 
         // Heading ids + outline (h2/h3), unique per page.
         $outline = [];
@@ -236,7 +271,33 @@ final class Documentation
         // Wrap tables for horizontal scrolling on small screens.
         $html = str_replace(['<table>', '</table>'], ['<div class="table-wrap"><table>', '</table></div>'], $html);
 
-        return ['html' => $html, 'outline' => $outline, 'title' => $title];
+        return ['html' => $html, 'outline' => $outline, 'title' => $title, 'minutes' => $this->minutes($markdown), 'tabs' => $tabs];
+    }
+
+    /** Reading time: prose words at WORDS_PER_MINUTE; a code block counts as its lines / 10 minutes' worth of skimming. */
+    private function minutes(string $markdown): int
+    {
+        $codeLines = 0;
+        $prose = (string) preg_replace_callback('/^```.*?^```/ms', function (array $m) use (&$codeLines): string {
+            $codeLines += substr_count($m[0], "\n");
+            return ' ';
+        }, $markdown);
+        $words = count(preg_split('/\s+/u', trim(strip_tags($prose)), -1, PREG_SPLIT_NO_EMPTY) ?: []);
+
+        return max(1, (int) round($words / self::WORDS_PER_MINUTE + $codeLines / 60));
+    }
+
+    /** Date (Y-m-d) of the last commit that changed $relative in the docs checkout, or null without git. */
+    private function lastChanged(string $relative): ?string
+    {
+        if (!is_dir($this->path . '/.git') || !function_exists('exec')) {
+            return null;
+        }
+        $out = [];
+        @exec('git -C ' . escapeshellarg($this->path) . ' log -1 --format=%cs -- ' . escapeshellarg($relative) . ' 2>/dev/null', $out);
+        $date = trim($out[0] ?? '');
+
+        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) === 1 ? $date : null;
     }
 
     public static function anchor(string $text): string

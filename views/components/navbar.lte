@@ -145,7 +145,12 @@
     .nav-toggle, .nav-search-sm { display: grid; }
     .nav-search-sm { margin-left: auto; }
     .nav-inner { gap: var(--space-3); }
-    .nav.drawer-open { background: var(--color-surface); color: var(--color-heading); border-bottom-color: var(--color-border); }
+    .nav-version { margin-left: -.25rem; }   /* the -.9rem above assumes the desktop gap */
+    .nav.drawer-open {
+        background: var(--color-surface); color: var(--color-heading); border-bottom-color: var(--color-border);
+        /* backdrop-filter makes .nav the containing block of the fixed drawer, which then shrinks to the bar's height */
+        backdrop-filter: none; -webkit-backdrop-filter: none;
+    }
     .drawer {
         display: block;
         position: fixed; inset: var(--nav-height) 0 0 0;

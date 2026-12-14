@@ -3,7 +3,8 @@
  *
  *  1. Appearance (system | light | dark)
  *  2. Navbar: scrolled state, mega menus, mobile drawer
- *  3. Docs: highlighting, copy buttons, outline, sidebar, search
+ *  3. Docs: highlighting, code labels and PT/EN tabs, copy buttons, heading links,
+ *     text size, reading mode, progress, resume, outline, sidebar, search
  *  4. Carousel (ecosystem) and stat slider
  *  5. GSAP: reveals, split headlines, hero stage, process line, tilt
  *
@@ -115,10 +116,19 @@
     $$('[data-shortcut]').forEach(function (k) { k.textContent = isMac ? '⌘ K' : 'Ctrl K'; });
 
     // ── 3. Docs ───────────────────────────────────────────────────────────
+    var D = script ? script.dataset : {};
+    T.linkCopied = D.linkCopied || 'Link copied';
+    var LOCALE = D.locale || 'en';
+    function stored(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    function store(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+
     if (window.hljs) {
         if (hljs.getLanguage('php-template')) hljs.registerAliases(['lte'], { languageName: 'php-template' });
-        if (hljs.getLanguage('ini')) hljs.registerAliases(['env'], { languageName: 'ini' });
-        $$('.prose pre code').forEach(function (block) { hljs.highlightElement(block); });
+        if (hljs.getLanguage('ini')) hljs.registerAliases(['env', 'dotenv'], { languageName: 'ini' });
+        $$('.prose pre code').forEach(function (block) {
+            if (/language-(plaintext|text)\b/.test(block.className)) return;   // plain text: never guessed
+            hljs.highlightElement(block);
+        });
     }
 
     function copy(text, el, done) {
@@ -129,16 +139,190 @@
             setTimeout(function () { el.classList.remove('is-copied'); if (done) done(false); }, 1600);
         });
     }
-    $$('.prose pre').forEach(function (pre) {
+    function copyButton(target) {
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'copy-btn';
         btn.textContent = T.copy;
         btn.addEventListener('click', function () {
+            var pre = typeof target === 'function' ? target() : target;
             copy(($('code', pre) || pre).innerText, btn, function (on) { btn.textContent = on ? T.copied : T.copy; });
         });
-        pre.appendChild(btn);
+        return btn;
+    }
+
+    // Language label of a block: "PHP", "Bash", "LTE"… (none for plain text)
+    var LANGS = { php: 'PHP', bash: 'Bash', sh: 'Shell', lte: 'LTE', html: 'HTML', env: '.env', dotenv: '.env', json: 'JSON',
+                  nginx: 'Nginx', apache: 'Apache', yaml: 'YAML', js: 'JavaScript', javascript: 'JavaScript', sql: 'SQL' };
+    function langOf(pre) {
+        var m = /language-([\w-]+)/.exec(($('code', pre) || pre).className);
+        return m ? (LANGS[m[1]] || '') : '';
+    }
+    function label(text) {
+        var span = document.createElement('span');
+        span.className = 'code-lang';
+        span.textContent = text;
+        return span;
+    }
+
+    // Plain blocks: label + copy button
+    $$('.prose pre').forEach(function (pre) {
+        if (pre.parentNode.hasAttribute('data-code-tabs')) return;
+        var lang = langOf(pre);
+        if (lang) pre.appendChild(label(lang));
+        pre.appendChild(copyButton(pre));
     });
+
+    // Português ⇄ English: one choice for every block on every page
+    var groups = $$('[data-code-tabs]');
+    var variant = stored('luany-code') || (LOCALE === 'pt' ? 'pt' : 'en');
+    function showVariant(v) {
+        variant = v;
+        groups.forEach(function (g) {
+            $$('pre', g).forEach(function (pre) { pre.hidden = pre.dataset.variant !== v; });
+            $$('[role="tab"]', g).forEach(function (b) {
+                var on = b.dataset.variant === v;
+                b.setAttribute('aria-selected', on ? 'true' : 'false');
+                b.tabIndex = on ? 0 : -1;
+            });
+        });
+    }
+    groups.forEach(function (g) {
+        var bar = document.createElement('div');
+        bar.className = 'code-tabs-bar';
+        var list = document.createElement('div');
+        list.setAttribute('role', 'tablist');
+        list.setAttribute('aria-label', D.codeChoice || 'Language of the examples');
+        [['pt', D.codePt || 'Português'], ['en', D.codeEn || 'English']].forEach(function (pair) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.setAttribute('role', 'tab');
+            b.dataset.variant = pair[0];
+            b.textContent = pair[1];
+            b.addEventListener('click', function () {
+                // Keep the clicked bar where it is while every block changes height.
+                var before = bar.getBoundingClientRect().top;
+                showVariant(pair[0]);
+                store('luany-code', pair[0]);
+                window.scrollBy(0, bar.getBoundingClientRect().top - before);
+            });
+            b.addEventListener('keydown', function (e) {
+                if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                    var other = $('[role="tab"]:not([aria-selected="true"])', list);
+                    if (other) { other.click(); other.focus(); }
+                }
+            });
+            list.appendChild(b);
+        });
+        bar.appendChild(list);
+        var lang = langOf($('pre', g));
+        if (lang) bar.appendChild(label(lang));
+        bar.appendChild(copyButton(function () { return $('pre:not([hidden])', g); }));
+        g.insertBefore(bar, g.firstChild);
+    });
+    if (groups.length) showVariant(variant);
+
+    // Toast ("Link copied")
+    var toastTimer;
+    function toast(text) {
+        var el = $('.toast') || document.body.appendChild(Object.assign(document.createElement('div'), { className: 'toast', role: 'status' }));
+        el.textContent = text;
+        el.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.remove('is-visible'); }, 1800);
+    }
+
+    // Heading links: click copies the section's address
+    $$('.prose .anchor').forEach(function (a) {
+        a.removeAttribute('aria-hidden');
+        a.setAttribute('aria-label', a.parentNode.textContent.replace(/^#/, '').trim());
+        a.addEventListener('click', function () {
+            var url = location.origin + location.pathname + a.getAttribute('href');
+            if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { toast(T.linkCopied); });
+        });
+    });
+
+    // Text size (−1 … +2) and reading mode, remembered. The buttons carry data-text-step: <html> holds
+    // data-text-size, and a shared attribute would make <html> itself a "button" that every click triggers.
+    var sizeBtns = $$('button[data-text-step]');
+    function textSize() {
+        var n = parseInt(root.getAttribute('data-text-size') || '0', 10);
+        return isNaN(n) ? 0 : Math.max(-1, Math.min(2, n));
+    }
+    function syncSize() {
+        var now = textSize();
+        sizeBtns.forEach(function (btn) {
+            var step = parseInt(btn.dataset.textStep, 10);
+            btn.disabled = (step < 0 && now <= -1) || (step > 0 && now >= 2);
+        });
+    }
+    sizeBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var next = Math.max(-1, Math.min(2, textSize() + parseInt(btn.dataset.textStep, 10)));
+            if (next) root.setAttribute('data-text-size', String(next)); else root.removeAttribute('data-text-size');
+            store('luany-text-size', next ? String(next) : null);
+            syncSize();
+        });
+    });
+    syncSize();
+    var modeBtn = $('[data-reading-mode]');
+    function syncMode() {
+        if (!modeBtn) return;
+        var on = root.classList.contains('reading-mode');
+        modeBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        modeBtn.title = on ? modeBtn.dataset.labelOn : modeBtn.dataset.labelOff;
+        modeBtn.setAttribute('aria-label', modeBtn.title);
+    }
+    if (modeBtn) {
+        syncMode();
+        modeBtn.addEventListener('click', function () {
+            root.classList.toggle('reading-mode');
+            store('luany-reading-mode', root.classList.contains('reading-mode') ? '1' : null);
+            syncMode();
+        });
+    }
+
+    // Reading progress and "continue where you left off"
+    var article = $('.prose'), bar = $('[data-reading-progress]'), docEl = $('[data-doc]');
+    if (article && docEl) {
+        var key = 'luany-pos:' + docEl.dataset.doc;
+        var headings = $$('.prose h2[id], .prose h3[id]');
+        var saveTimer;
+        function progress() {
+            var r = article.getBoundingClientRect();
+            var total = r.height - window.innerHeight * 0.6;
+            return Math.max(0, Math.min(1, total > 0 ? -r.top / total : 1));
+        }
+        function current() {
+            var id = null;
+            headings.forEach(function (h) { if (h.getBoundingClientRect().top < window.innerHeight * 0.3) id = h.id; });
+            return id;
+        }
+        function onScroll() {
+            var p = progress();
+            if (bar) bar.style.transform = 'scaleX(' + p.toFixed(4) + ')';
+            clearTimeout(saveTimer);
+            saveTimer = setTimeout(function () {
+                var id = current();
+                if (p > 0.97 || !id) store(key, null);       // finished, or back at the top
+                else store(key, id);
+            }, 400);
+        }
+        window.addEventListener('scroll', function () { window.requestAnimationFrame(onScroll); }, { passive: true });
+        onScroll();
+
+        var saved = stored(key), resume = $('[data-resume]');
+        var target = saved && !location.hash ? document.getElementById(saved) : null;
+        if (resume && target && headings.indexOf(target) > 0) {
+            $('[data-resume-title]', resume).textContent = target.textContent.replace(/^#/, '').trim();
+            var link = $('[data-resume-link]', resume);
+            link.href = '#' + saved;
+            link.addEventListener('click', function () { resume.hidden = true; });
+            $('[data-resume-dismiss]', resume).addEventListener('click', function () { resume.hidden = true; store(key, null); });
+            resume.hidden = false;
+        }
+    }
+
     $$('[data-copy-text]').forEach(function (btn) { btn.addEventListener('click', function () { copy(btn.dataset.copyText, btn); }); });
 
     var sidebar = $('[data-sidebar]');
