@@ -52,5 +52,7 @@ return [
     'book'      => '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
     'puzzle'    => '<path d="M15 4h-1a2 2 0 1 0-4 0H6a2 2 0 0 0-2 2v4a2 2 0 1 1 0 4v4a2 2 0 0 0 2 2h4a2 2 0 1 1 4 0h4a2 2 0 0 0 2-2v-4a2 2 0 1 0 0-4V6a2 2 0 0 0-2-2z"/>',
     'zap'       => '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
+    'expand'    => '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/>',
+    'collapse'  => '<path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/>',
     'edit'      => '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
 ];
