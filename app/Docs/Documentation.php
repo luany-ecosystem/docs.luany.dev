@@ -52,7 +52,7 @@ final class Documentation
     /**
      * Sidebar: sections with their pages, titles in $locale.
      *
-     * @return list<array{title: string, pages: list<array{slug: string, title: string}>}>
+     * @return list<array{id: string, title: string, pages: list<array{slug: string, title: string}>}>
      */
     public function navigation(string $locale): array
     {
@@ -62,7 +62,11 @@ final class Documentation
             foreach ($section['pages'] as $page) {
                 $pages[] = ['slug' => $page['slug'], 'title' => $this->title($page['title'], $locale)];
             }
-            $nav[] = ['title' => $this->title($section['title'], $locale), 'pages' => $pages];
+            $nav[] = [
+                'id'    => (string) ($section['id'] ?? md5(json_encode($section['title']) ?: '')),
+                'title' => $this->title($section['title'], $locale),
+                'pages' => $pages,
+            ];
         }
         return $nav;
     }

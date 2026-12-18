@@ -282,6 +282,72 @@
         });
     }
 
+    // Sidebar sections that open and close; the closed ones are remembered (applied before paint in doc.lte)
+    $$('[data-nav-group]').forEach(function (group) {
+        group.addEventListener('toggle', function () {
+            var closed = $$('[data-nav-group]').filter(function (d) { return !d.open; }).map(function (d) { return d.dataset.navGroup; });
+            store('luany-nav-closed', closed.length ? JSON.stringify(closed) : null);
+        });
+    });
+
+    // "On this page" bar on phones and tablets
+    var tocMobile = $('[data-toc-mobile]');
+    if (tocMobile) {
+        $$('a', tocMobile).forEach(function (a) { a.addEventListener('click', function () { tocMobile.open = false; }); });
+        document.addEventListener('click', function (e) { if (tocMobile.open && !tocMobile.contains(e.target)) tocMobile.open = false; });
+    }
+
+    // Print / PDF: always the light theme on paper
+    var printBtn = $('[data-print]');
+    if (printBtn) printBtn.addEventListener('click', function () { window.print(); });
+    var prefBeforePrint = null;
+    window.addEventListener('beforeprint', function () { prefBeforePrint = currentPref(); applyTheme('light'); });
+    window.addEventListener('afterprint', function () { if (prefBeforePrint) applyTheme(prefBeforePrint); prefBeforePrint = null; });
+
+    // The heading a link lands on is briefly highlighted
+    function flashTarget() {
+        var id = decodeURIComponent(location.hash.slice(1));
+        var el = id && document.getElementById(id);
+        if (!el || !el.closest('.prose')) return;
+        el.classList.remove('is-target');
+        void el.offsetWidth;   // restart the animation
+        el.classList.add('is-target');
+        setTimeout(function () { el.classList.remove("is-target"); }, 2300);
+    }
+    window.addEventListener('hashchange', flashTarget);
+    if (location.hash) setTimeout(flashTarget, 150);
+
+    // Keyboard shortcuts on doc pages
+    var kbd = $('[data-kbd-help]');
+    if (kbd) {
+        var openKbd = function () { kbd.hidden = false; var x = $('.kbd-x', kbd); if (x) x.focus(); };
+        var closeKbd = function () { kbd.hidden = true; };
+        $$('[data-kbd-open]').forEach(function (b) { b.addEventListener('click', openKbd); });
+        $$('[data-kbd-close]', kbd).forEach(function (b) { b.addEventListener('click', closeKbd); });
+        document.addEventListener('keydown', function (e) {
+            var tag = ((e.target || {}).tagName || '').toLowerCase();
+            // AltGr (Ctrl+Alt on Windows) types [ and ] on Portuguese keyboards: it is not a modifier here.
+            var altGr = e.getModifierState && e.getModifierState('AltGraph');
+            if ((!altGr && (e.ctrlKey || e.metaKey || e.altKey)) || /input|textarea|select/.test(tag) || (e.target && e.target.isContentEditable)) return;
+            var search = $('[data-search-modal]');
+            if (search && !search.hidden) return;
+            if (e.key === 'Escape') { closeKbd(); if (tocMobile) tocMobile.open = false; return; }
+            if (e.key === '?') { e.preventDefault(); kbd.hidden ? openKbd() : closeKbd(); return; }
+            if (!kbd.hidden) return;
+            var go = function (sel) { var a = $(sel); if (a) window.location.href = a.getAttribute('href'); };
+            var click = function (sel) { var b = $(sel); if (b && !b.disabled && b.offsetParent !== null) b.click(); };
+            switch (e.key) {
+                case '[': go('.pager .prev'); break;
+                case ']': go('.pager .next'); break;
+                case '-': case '_': click('button[data-text-step="-1"]'); break;
+                case '+': case '=': click('button[data-text-step="1"]'); break;
+                case 'r': case 'R': click('[data-reading-mode]'); break;
+                default: return;
+            }
+            e.preventDefault();
+        });
+    }
+
     // Reading progress and "continue where you left off"
     var article = $('.prose'), bar = $('[data-reading-progress]'), docEl = $('[data-doc]');
     if (article && docEl) {
@@ -301,6 +367,7 @@
         function onScroll() {
             var p = progress();
             if (bar) bar.style.transform = 'scaleX(' + p.toFixed(4) + ')';
+            setTocCurrent(current());
             clearTimeout(saveTimer);
             saveTimer = setTimeout(function () {
                 var id = current();
@@ -330,6 +397,17 @@
         btn.addEventListener('click', function () { if (sidebar) sidebar.classList.toggle('open'); });
     });
 
+    // The phone bar shows the heading being read (empty above the first one: the bar then shows its label)
+    function setTocCurrent(id) {
+        if (!tocMobile) return;
+        var label = $('[data-toc-current]', tocMobile), text = '';
+        $$('a', tocMobile).forEach(function (a) {
+            var on = id !== null && decodeURIComponent(a.getAttribute('href').slice(1)) === id;
+            a.classList.toggle('current', on);
+            if (on) text = a.textContent;
+        });
+        if (label && label.textContent !== text) label.textContent = text;
+    }
     var outline = $$('.outline a');
     if (outline.length && 'IntersectionObserver' in window) {
         var map = {};
@@ -355,27 +433,40 @@
         function load() {
             if (index) return Promise.resolve(index);
             return fetch('/' + locale + '/search.json').then(function (r) { return r.json(); }).then(function (data) {
-                index = data.map(function (e) { e.hay = (e.title + ' ' + e.page + ' ' + e.text).toLowerCase(); e.t = e.title.toLowerCase(); return e; });
+                index = data.map(function (e) { e.hay = fold(e.title + ' ' + e.page + ' ' + e.text); e.t = fold(e.title); return e; });
                 return index;
             });
         }
         function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+        // Accents and case do not matter: "validacao" finds "Validação". Folding keeps one character per
+        // character (NFC text), so positions in the folded string are positions in the original.
+        function fold(s) {
+            return String(s).toLowerCase().split('').map(function (c) { return c.normalize('NFD').replace(/[\u0300-\u036f]/g, '') || c; }).join('');
+        }
         function mark(text, terms) {
-            var out = esc(text);
+            var folded = fold(text), hit = new Array(text.length + 1).join('0').split('');
             terms.forEach(function (t) {
                 if (t.length < 2) return;
-                out = out.replace(new RegExp('(' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>');
+                for (var i = folded.indexOf(t); i !== -1; i = folded.indexOf(t, i + t.length)) {
+                    for (var j = i; j < i + t.length; j++) hit[j] = '1';
+                }
             });
-            return out;
+            var out = '', open = false;
+            for (var k = 0; k < text.length; k++) {
+                if (hit[k] === '1' && !open) { out += '<mark>'; open = true; }
+                if (hit[k] !== '1' && open) { out += '</mark>'; open = false; }
+                out += esc(text[k]);
+            }
+            return out + (open ? '</mark>' : '');
         }
         function snippet(text, term) {
-            var i = text.toLowerCase().indexOf(term);
+            var i = fold(text).indexOf(term);
             if (i < 0) return text.slice(0, 110);
             var start = Math.max(0, i - 40);
             return (start > 0 ? '…' : '') + text.slice(start, start + 120);
         }
         function render() {
-            var q = input.value.trim().toLowerCase();
+            var q = fold(input.value.trim());
             if (!q) { list.innerHTML = ''; return; }
             var terms = q.split(/\s+/);
             var results = index.filter(function (e) { return terms.every(function (t) { return e.hay.indexOf(t) !== -1; }); })
