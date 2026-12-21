@@ -9,19 +9,46 @@
     <aside class="sidebar" data-sidebar>
         <nav aria-label="{{ $t['ui']['docs'] }}">
             @foreach($navigation as $section)
-                <p class="nav-section">{{ $section['title'] }}</p>
-                <ul>
-                    @foreach($section['pages'] as $item)
-                        <li><a href="/{{ $locale }}/docs/{{ $item['slug'] }}" @class(['active' => $item['slug'] === $page['slug']])>{{ $item['title'] }}</a></li>
-                    @endforeach
-                </ul>
+                @php($here = in_array($page['slug'], array_column($section['pages'], 'slug'), true))
+                <details class="nav-group" data-nav-group="{{ $section['id'] }}" open{!! $here ? ' data-current' : '' !!}>
+                    <summary class="nav-section" title="{{ $t['ui']['toggle_section'] }}">{{ $section['title'] }} {!! icon('chevron', 14, 2) !!}</summary>
+                    <ul>
+                        @foreach($section['pages'] as $item)
+                            <li><a href="/{{ $locale }}/docs/{{ $item['slug'] }}" @class(['active' => $item['slug'] === $page['slug']])>{{ $item['title'] }}</a></li>
+                        @endforeach
+                    </ul>
+                </details>
             @endforeach
         </nav>
+        <script>
+            // Before paint: close the sections the reader closed (never the current one), then bring the current page into view.
+            (function () {
+                var closed = [];
+                try { closed = JSON.parse(localStorage.getItem('luany-nav-closed') || '[]'); } catch (e) {}
+                document.querySelectorAll('[data-nav-group]').forEach(function (d) {
+                    if (closed.indexOf(d.getAttribute('data-nav-group')) !== -1 && !d.hasAttribute('data-current')) d.open = false;
+                });
+                var side = document.querySelector('[data-sidebar]'), active = side && side.querySelector('a.active');
+                if (active && active.offsetTop > side.clientHeight * 0.6) side.scrollTop = active.offsetTop - side.clientHeight / 3;
+            }());
+        </script>
     </aside>
     <div class="sidebar-scrim" data-toggle-sidebar></div>
 
     <main id="main" class="content">
-        <button type="button" class="docs-menu" data-toggle-sidebar>{!! icon('menu', 16, 2) !!} {{ $page['section'] }}</button>
+        <div class="doc-bar">
+            <button type="button" class="docs-menu" data-toggle-sidebar>{!! icon('menu', 16, 2) !!} {{ $page['section'] }}</button>
+            @if($page['outline'] !== [])
+                <details class="toc-mobile" data-toc-mobile>
+                    <summary><span class="toc-label">{{ $t['ui']['on_this_page'] }}</span><span class="toc-current" data-toc-current data-empty="{{ $t['ui']['on_this_page'] }}"></span>{!! icon('chevron', 15, 2) !!}</summary>
+                    <ul>
+                        @foreach($page['outline'] as $h)
+                            <li class="level-{{ $h['level'] }}"><a href="#{{ $h['id'] }}">{{ $h['text'] }}</a></li>
+                        @endforeach
+                    </ul>
+                </details>
+            @endif
+        </div>
         <p class="breadcrumb">{{ $page['section'] }}</p>
         <h1>{{ $page['title'] }}</h1>
         <div class="doc-meta">
@@ -38,6 +65,8 @@
                         data-label-on="{{ $t['ui']['reading_mode_exit'] }}" data-label-off="{{ $t['ui']['reading_mode'] }}">
                     <span class="when-off">{!! icon('expand', 16, 2) !!}</span><span class="when-on">{!! icon('collapse', 16, 2) !!}</span>
                 </button>
+                <button type="button" data-print title="{{ $t['ui']['print'] }}" aria-label="{{ $t['ui']['print'] }}">{!! icon('printer', 16, 1.8) !!}</button>
+                <button type="button" data-kbd-open class="kbd-btn" title="{{ $t['ui']['shortcuts'] }} (?)" aria-label="{{ $t['ui']['shortcuts'] }}">{!! icon('keyboard', 16, 1.8) !!}</button>
             </div>
         </div>
         <div class="resume" data-resume hidden>
@@ -57,6 +86,8 @@
             @endif
         </nav>
 
+        <p class="print-source">{{ rtrim((string) config('app.url'), '/') }}/{{ $locale }}/docs/{{ $page['slug'] }}</p>
+
         <p class="edit"><a href="{{ $editUrl }}" target="_blank" rel="noopener">
             {!! icon('edit', 16, 1.8) !!}
             {{ $t['ui']['edit'] }}
@@ -73,5 +104,21 @@
             </ul>
         @endif
     </aside>
+</div>
+
+<div class="kbd-help" hidden data-kbd-help>
+    <div class="search-backdrop" data-kbd-close></div>
+    <div class="kbd-panel" role="dialog" aria-modal="true" aria-labelledby="kbd-title">
+        <h2 id="kbd-title">{{ $t['ui']['shortcuts'] }}</h2>
+        <dl>
+            <dt><kbd>/</kbd> {{ $t['ui']['or'] }} <kbd>Ctrl</kbd><kbd>K</kbd></dt><dd>{{ $t['ui']['kbd_search'] }}</dd>
+            <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>{{ $t['ui']['kbd_pages'] }}</dd>
+            <dt><kbd>-</kbd> <kbd>+</kbd></dt><dd>{{ $t['ui']['kbd_text'] }}</dd>
+            <dt><kbd>R</kbd></dt><dd>{{ $t['ui']['kbd_reading'] }}</dd>
+            <dt><kbd>?</kbd></dt><dd>{{ $t['ui']['kbd_help'] }}</dd>
+            <dt><kbd>Esc</kbd></dt><dd>{{ $t['ui']['kbd_close'] }}</dd>
+        </dl>
+        <button type="button" class="kbd-x" data-kbd-close aria-label="{{ $t['ui']['dismiss'] }}">{!! icon('close', 16, 2) !!}</button>
+    </div>
 </div>
 @endsection

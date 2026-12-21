@@ -38,6 +38,16 @@ return [
         'code_pt'            => 'Português',
         'code_en'            => 'English',
         'code_choice'        => 'Language of the examples',
+        'print'              => 'Print or save as PDF',
+        'shortcuts'          => 'Keyboard shortcuts',
+        'kbd_search'         => 'Search',
+        'kbd_pages'          => 'Previous / next page',
+        'kbd_text'           => 'Smaller / larger text',
+        'kbd_reading'        => 'Reading mode',
+        'kbd_help'           => 'Show these shortcuts',
+        'kbd_close'          => 'Close dialogs and menus',
+        'or'                 => 'or',
+        'toggle_section'     => 'Open or close the section',
     ],
 
     'nav' => [

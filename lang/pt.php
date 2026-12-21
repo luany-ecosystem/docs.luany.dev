@@ -38,6 +38,16 @@ return [
         'code_pt'            => 'Português',
         'code_en'            => 'English',
         'code_choice'        => 'Língua dos exemplos',
+        'print'              => 'Imprimir ou guardar em PDF',
+        'shortcuts'          => 'Atalhos de teclado',
+        'kbd_search'         => 'Pesquisar',
+        'kbd_pages'          => 'Página anterior / seguinte',
+        'kbd_text'           => 'Diminuir / aumentar o texto',
+        'kbd_reading'        => 'Modo de leitura',
+        'kbd_help'           => 'Mostrar estes atalhos',
+        'kbd_close'          => 'Fechar janelas e menus',
+        'or'                 => 'ou',
+        'toggle_section'     => 'Abrir ou fechar a secção',
     ],
 
     'nav' => [
