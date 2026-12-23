@@ -14,6 +14,26 @@ return [
     // after the response). The 'version' values below are the offline fallback.
     'live_versions' => filter_var(env('DOCS_LIVE_VERSIONS', true), FILTER_VALIDATE_BOOLEAN),
 
+    // "What's new": GitHub releases of these repositories (cached 6 h, refreshed after the
+    // response; bin/refresh-releases.php fills the cache on deploy). A token is optional:
+    // without one GitHub allows 60 requests an hour, one refresh makes one per repository.
+    'releases' => [
+        'live'  => filter_var(env('DOCS_LIVE_RELEASES', true), FILTER_VALIDATE_BOOLEAN),
+        'token' => env('DOCS_GITHUB_TOKEN'),
+        'repos' => [
+            'luany-framework'  => 'luany/framework',
+            'luany-core'       => 'luany/core',
+            'luany-database'   => 'luany/database',
+            'luany-lte'        => 'luany/lte',
+            'luany-cli'        => 'luany/cli',
+            'luany'            => 'luany/luany',
+            'luany-pt'         => 'luany/pt',
+            'luany-starter'    => 'luany/starter',
+            'luany-lphp'       => 'luany/lphp',
+            'luany-lte-vscode' => 'LTE for VS Code',
+        ],
+    ],
+
     // Ecosystem (landing page, menus, footer).
     'packages' => [
         ['name' => 'luany/framework', 'version' => '1.5', 'repo' => 'luany-framework', 'docs' => 'request-lifecycle', 'icon' => 'layers',

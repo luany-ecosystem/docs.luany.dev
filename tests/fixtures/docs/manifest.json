@@ -1,12 +1,49 @@
 {
   "version": "1.x",
-  "locales": { "en": "English", "pt": "Português" },
+  "locales": {
+    "en": "English",
+    "pt": "Português"
+  },
   "sections": [
     {
-      "title": { "en": "Getting Started", "pt": "Primeiros Passos" },
+      "title": {
+        "en": "Getting Started",
+        "pt": "Primeiros Passos"
+      },
       "pages": [
-        { "slug": "installation", "title": { "en": "Installation", "pt": "Instalação" } },
-        { "slug": "routing", "title": { "en": "Routing", "pt": "Rotas" } }
+        {
+          "slug": "installation",
+          "title": {
+            "en": "Installation",
+            "pt": "Instalação"
+          }
+        },
+        {
+          "slug": "routing",
+          "title": {
+            "en": "Routing",
+            "pt": "Rotas"
+          }
+        }
+      ],
+      "id": "getting-started"
+    }
+  ],
+  "paths": [
+    {
+      "id": "start",
+      "title": {
+        "en": "First steps",
+        "pt": "Primeiros passos"
+      },
+      "desc": {
+        "en": "Install, then route.",
+        "pt": "Instalar e depois rotas."
+      },
+      "steps": [
+        "installation",
+        "routing",
+        "no-such-page"
       ]
     }
   ]

@@ -67,6 +67,35 @@ foreach ($rendered as $locale => $pages) {
     }
 }
 
+// Learning paths (manifest "paths"): unique ids, a title per locale, steps that are pages.
+$manifest = json_decode((string) file_get_contents(rtrim($path, '/') . '/manifest.json'), true);
+$known    = array_column($docs->pages(array_key_first($docs->locales())), 'slug');
+$pathIds  = [];
+foreach ((array) ($manifest['paths'] ?? []) as $n => $learn) {
+    $id = (string) ($learn['id'] ?? '');
+    if (preg_match('/^[a-z0-9-]+$/', $id) !== 1) {
+        $errors[] = "manifest.json: path #{$n} needs an id (a-z, 0-9, -)";
+        continue;
+    }
+    if (isset($pathIds[$id])) {
+        $errors[] = "manifest.json: path id \"{$id}\" is used twice";
+    }
+    $pathIds[$id] = true;
+    foreach (array_keys($docs->locales()) as $locale) {
+        if (trim((string) ($learn['title'][$locale] ?? '')) === '' || trim((string) ($learn['desc'][$locale] ?? '')) === '') {
+            $warnings[] = "manifest.json: path \"{$id}\" has no {$locale} title or description";
+        }
+    }
+    if ((array) ($learn['steps'] ?? []) === []) {
+        $errors[] = "manifest.json: path \"{$id}\" has no steps";
+    }
+    foreach ((array) ($learn['steps'] ?? []) as $step) {
+        if (!in_array($step, $known, true)) {
+            $errors[] = "manifest.json: path \"{$id}\" names a page that is not in the manifest: {$step}";
+        }
+    }
+}
+
 array_map('unlink', glob($cache . '/*') ?: []);
 @rmdir($cache);
 

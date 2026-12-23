@@ -4,6 +4,8 @@ namespace App\Controllers;
 
 use App\Docs\Copy;
 use App\Docs\Documentation;
+use App\Docs\Glossary;
+use App\Docs\Releases;
 use Luany\Core\Http\Request;
 use Luany\Core\Http\Response;
 
@@ -48,7 +50,36 @@ class DocsController extends Controller
 
         return view('pages.doc', $this->shared($locale) + [
             'page'    => $page,
+            'paths'   => $this->docs->pathsFor($locale, $slug),
             'editUrl' => str_replace(['{locale}', '{slug}'], [$locale, $slug], (string) config('docs.edit_url')),
+        ]);
+    }
+
+    /** Learning paths: guided routes through the documentation. */
+    public function learn(string $locale): string
+    {
+        $this->localeOr404($locale);
+
+        return view('pages.learn', $this->shared($locale, 'learn') + ['paths' => $this->docs->paths($locale)]);
+    }
+
+    /** English ↔ Portuguese glossary, generated from the installed packages. */
+    public function glossary(string $locale, Glossary $glossary): string
+    {
+        $this->localeOr404($locale);
+
+        return view('pages.glossary', $this->shared($locale, 'glossary') + ['groups' => $glossary->groups()]);
+    }
+
+    /** What's new: GitHub releases of the ecosystem, newest first. */
+    public function changelog(string $locale, Releases $releases): string
+    {
+        $this->localeOr404($locale);
+
+        return view('pages.changelog', $this->shared($locale, 'changelog') + [
+            'releases'  => $releases->all(),
+            'fetchedAt' => $releases->fetchedAt(),
+            'repos'     => (array) config('docs.releases.repos', []),
         ]);
     }
 
@@ -63,10 +94,21 @@ class DocsController extends Controller
             ->header('Cache-Control', 'public, max-age=600');
     }
 
-    /** @return array<string, mixed> */
-    private function shared(string $locale): array
+    private function localeOr404(string $locale): void
+    {
+        if (!$this->docs->hasLocale($locale)) {
+            abort(404);
+        }
+    }
+
+    /**
+     * @param ?string $study the study page being shown (learn, glossary, changelog): the language switch keeps it
+     * @return array<string, mixed>
+     */
+    private function shared(string $locale, ?string $study = null): array
     {
         return [
+            'study'      => $study,
             'locale'     => $locale,
             'locales'    => $this->docs->locales(),
             'version'    => $this->docs->version(),

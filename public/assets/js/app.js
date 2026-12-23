@@ -348,6 +348,104 @@
         });
     }
 
+    // ── Study: pages read, learning paths, glossary filter, release filter ──
+    // Everything stays in this browser (localStorage); nothing is sent anywhere.
+    function foldText(v) {
+        return String(v).toLowerCase().split('').map(function (c) { return c.normalize('NFD').replace(/[\u0300-\u036f]/g, '') || c; }).join('');
+    }
+    var docSlug = (($('[data-doc]') || { dataset: {} }).dataset.doc || '').split('/')[1] || null;
+    function readSet() {
+        try { var o = JSON.parse(stored('luany-read') || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+    }
+    function setRead(slug, on) {
+        var o = readSet();
+        if (on) o[slug] = Date.now(); else delete o[slug];
+        store('luany-read', Object.keys(o).length ? JSON.stringify(o) : null);
+        paintRead();
+    }
+    function paintRead() {
+        var o = readSet();
+        $$('a[data-slug]').forEach(function (a) { a.classList.toggle('is-read', !!o[a.dataset.slug]); });
+        var state = $('[data-read-state]');
+        if (state && docSlug) {
+            var on = !!o[docSlug];
+            state.classList.toggle('is-read', on);
+            $('[data-read-toggle]', state).textContent = on ? state.dataset.labelUnread : state.dataset.labelRead;
+        }
+        $$('[data-path]').forEach(function (card) {
+            var links = $$('.path-steps a[data-slug]', card);
+            var read = links.filter(function (a) { return o[a.dataset.slug]; }).length;
+            var firstUnread = links.filter(function (a) { return !o[a.dataset.slug]; })[0];
+            var bar = $('[data-path-bar]', card), text = $('[data-path-progress]', card), go = $('[data-path-go]', card);
+            if (bar) bar.style.width = (links.length ? read / links.length * 100 : 0) + '%';
+            if (text) text.textContent = read ? text.dataset.template.replace(':read', read).replace(':total', links.length) : '';
+            card.classList.toggle('is-done', links.length > 0 && read === links.length);
+            if (go) {
+                var label = $('[data-path-go-label]', go);
+                if (!read) label.textContent = go.dataset.labelStart;
+                else if (firstUnread) { label.textContent = go.dataset.labelContinue; go.href = firstUnread.getAttribute('href'); }
+                else label.textContent = go.dataset.labelReview;
+            }
+        });
+    }
+    // A page counts as read once its end is reached after a real visit (not a fly-by).
+    var openedAt = Date.now(), manualRead = false;
+    function maybeMarkRead(p) {
+        if (!docSlug || manualRead || p < 0.92 || Date.now() - openedAt < 12000 || readSet()[docSlug]) return;
+        setRead(docSlug, true);
+    }
+    var readToggle = $('[data-read-toggle]');
+    if (readToggle && docSlug) readToggle.addEventListener('click', function () { manualRead = true; setRead(docSlug, !readSet()[docSlug]); });
+
+    // Learning path: ?path=<id> (links from the paths page) makes that path the active one
+    var pathCards = $$('[data-path-step]');
+    if (pathCards.length) {
+        var wanted = new URLSearchParams(location.search).get('path');
+        if (wanted && pathCards.some(function (c) { return c.dataset.pathStep === wanted; })) store('luany-path', wanted);
+        if (wanted !== null && window.history.replaceState) {
+            window.history.replaceState(null, '', location.pathname + location.hash);   // keep the address clean
+        }
+        var active = stored('luany-path');
+        pathCards.forEach(function (c) { c.hidden = c.dataset.pathStep !== active; });
+        $$('[data-path-leave]').forEach(function (b) {
+            b.addEventListener('click', function () { store('luany-path', null); pathCards.forEach(function (c) { c.hidden = true; }); });
+        });
+    }
+    paintRead();
+    window.addEventListener('storage', function (e) { if (e.key === 'luany-read') paintRead(); });   // other tabs
+
+    // Glossary: filter as you type (accents and case ignored)
+    var gFilter = $('[data-glossary-filter]');
+    if (gFilter) {
+        var gRows = $$('tr[data-term]').map(function (tr) { return { tr: tr, hay: foldText(tr.dataset.term) }; });
+        var gCount = $('[data-glossary-count]'), gEmpty = $('[data-glossary-empty]');
+        var applyGlossary = function () {
+            var q = foldText(gFilter.value.trim()), shown = 0;
+            gRows.forEach(function (r) { var on = !q || r.hay.indexOf(q) !== -1; r.tr.hidden = !on; if (on) shown++; });
+            $$('[data-glossary-group]').forEach(function (g) {
+                var any = $$('tr[data-term]', g).some(function (tr) { return !tr.hidden; });
+                g.hidden = !any;
+                var chip = $('[data-glossary-chip="' + g.id + '"]');
+                if (chip) chip.hidden = !any;
+            });
+            if (gCount) gCount.textContent = gCount.dataset.template.replace(':n', shown);
+            if (gEmpty) { gEmpty.hidden = shown > 0; $('[data-glossary-query]', gEmpty).textContent = gFilter.value.trim(); }
+        };
+        gFilter.addEventListener('input', applyGlossary);
+        if (gFilter.value) applyGlossary();
+    }
+
+    // What's new: filter by package
+    var rButtons = $$('[data-release-filter]');
+    rButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var repo = btn.dataset.releaseFilter;
+            rButtons.forEach(function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+            $$('[data-release]').forEach(function (r) { r.hidden = repo !== '' && r.dataset.release !== repo; });
+            $$('[data-release-month]').forEach(function (m) { m.hidden = !$$('[data-release]', m).some(function (r) { return !r.hidden; }); });
+        });
+    });
+
     // Reading progress and "continue where you left off"
     var article = $('.prose'), bar = $('[data-reading-progress]'), docEl = $('[data-doc]');
     if (article && docEl) {
@@ -368,6 +466,7 @@
             var p = progress();
             if (bar) bar.style.transform = 'scaleX(' + p.toFixed(4) + ')';
             setTocCurrent(current());
+            maybeMarkRead(p);
             clearTimeout(saveTimer);
             saveTimer = setTimeout(function () {
                 var id = current();
@@ -377,6 +476,7 @@
         }
         window.addEventListener('scroll', function () { window.requestAnimationFrame(onScroll); }, { passive: true });
         onScroll();
+        setTimeout(function () { maybeMarkRead(progress()); }, 12500);   // short page already at its end
 
         var saved = stored(key), resume = $('[data-resume]');
         var target = saved && !location.hash ? document.getElementById(saved) : null;

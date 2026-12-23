@@ -99,4 +99,52 @@ class DocsTest extends TestCase
         $this->assertNotEmpty(glob(dirname(__DIR__, 2) . '/storage/cache/docs/search-en-*.php'), 'index is cached');
         $this->assertSame($response->getBody(), $this->get('/en/search.json')->getBody(), 'cached index is identical');
     }
+    public function test_learning_paths_page_lists_paths_with_existing_steps_only(): void
+    {
+        $response = $this->get('/en/learn');
+        $html     = $response->getBody();
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertStringContainsString('First steps', $html);
+        $this->assertStringContainsString('href="/en/docs/installation?path=start"', $html);
+        $this->assertStringContainsString('href="/en/docs/routing?path=start"', $html);
+        $this->assertStringNotContainsString('no-such-page', $html, 'a step naming a missing page is skipped');
+        $this->assertStringContainsString('href="/pt/learn"', $html, 'the language switch keeps the page');
+
+        $pt = $this->get('/pt/learn')->getBody();
+        $this->assertStringContainsString('Primeiros passos', $pt);
+        $this->assertStringNotContainsString('/pt/docs/routing?path=start', $pt, 'untranslated pages are not steps');
+    }
+
+    public function test_doc_page_carries_its_path_step(): void
+    {
+        $html = $this->get('/en/docs/installation')->getBody();
+
+        $this->assertStringContainsString('data-path-step="start"', $html);
+        $this->assertStringContainsString('Step 1 of 2', $html);
+        $this->assertStringContainsString('class="path-next" href="/en/docs/routing?path=start"', $html);
+        $this->assertStringContainsString('data-read-state', $html);
+    }
+
+    public function test_glossary_page_shows_terms_from_the_packages(): void
+    {
+        $response = $this->get('/pt/glossary');
+        $html     = $response->getBody();
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertStringContainsString('<code>view()</code>', $html);
+        $this->assertStringContainsString('<code>vista()</code>', $html);
+        $this->assertStringContainsString('<code>@se</code>', $html);
+        $this->assertStringContainsString('<code>obrigatorio</code>', $html);
+        $this->assertStringContainsString('href="/en/glossary"', $html);
+    }
+
+    public function test_changelog_page_renders_without_releases(): void
+    {
+        $response = $this->get('/en/changelog');
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertStringContainsString("What's new", $response->getBody());
+        $this->assertSame(404, $this->get('/xx/changelog')->getStatusCode());
+    }
 }

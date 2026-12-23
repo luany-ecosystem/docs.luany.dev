@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Docs\Documentation;
+use App\Docs\Glossary;
+use App\Docs\Releases;
 use App\Docs\Versions;
 use Luany\Framework\Application;
 use Luany\Framework\ServiceProvider;
@@ -19,6 +21,16 @@ class AppServiceProvider extends ServiceProvider
 
             return new Documentation($path, $app->storagePath('cache/docs'));
         });
+
+        $app->singleton(Glossary::class, fn (Application $app) => new Glossary($app->basePath('vendor')));
+
+        $app->singleton(Releases::class, fn (Application $app) => new Releases(
+            $app->storagePath('cache/releases.json'),
+            basename((string) config('docs.github')),
+            (array) config('docs.releases.repos', []),
+            (bool) config('docs.releases.live', true),
+            token: ($token = config('docs.releases.token')) ? (string) $token : null,
+        ));
 
         $app->singleton(Versions::class, fn (Application $app) => new Versions(
             $app->storagePath('cache/versions.json'),

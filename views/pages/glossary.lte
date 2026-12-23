@@ -1,0 +1,58 @@
+@extends('layouts.main')
+
+@section('title', $t['study']['glossary_title'] . ' — Luany')
+
+@section('body')
+@php($total = array_sum(array_map(fn ($g) => count($g['rows']), $groups)))
+@php($groupTitle = fn (array $g) => str_starts_with($g['id'], 'methods-') ? str_replace(':class', (string) $g['title'], $t['study']['groups']['methods']) : $t['study']['groups'][$g['id']])
+<div class="docs docs--study">
+    @include('components.docs-sidebar', ['current' => null])
+    <div class="sidebar-scrim" data-toggle-sidebar></div>
+
+    <main id="main" class="content">
+        <button type="button" class="docs-menu" data-toggle-sidebar>{!! icon('menu', 16, 2) !!} {{ $t['ui']['docs'] }}</button>
+        <h1>{{ $t['study']['glossary_title'] }}</h1>
+        <p class="study-lead">{{ $t['study']['glossary_lead'] }}</p>
+
+        <div class="glossary-tools">
+            <label class="glossary-filter">
+                {!! icon('search', 17, 2) !!}
+                <input type="search" data-glossary-filter placeholder="{{ $t['study']['glossary_filter'] }}" autocomplete="off" spellcheck="false" aria-label="{{ $t['study']['glossary_filter'] }}">
+            </label>
+            <span class="glossary-count" data-glossary-count data-template="{{ $t['study']['glossary_terms'] }}">{{ str_replace(':n', (string) $total, $t['study']['glossary_terms']) }}</span>
+        </div>
+        <nav class="glossary-index">
+            @foreach($groups as $group)
+                <a href="#{{ $group['id'] }}" data-glossary-chip="{{ $group['id'] }}">{{ $groupTitle($group) }}</a>
+            @endforeach
+        </nav>
+        <p class="glossary-empty" data-glossary-empty hidden>{{ $t['study']['glossary_empty'] }} “<span data-glossary-query></span>”</p>
+
+        <div class="prose glossary">
+            @foreach($groups as $group)
+                <section class="glossary-group" id="{{ $group['id'] }}" data-glossary-group>
+                    <h2>{{ $groupTitle($group) }}</h2>
+                    @if($group['en_class'])
+                        <p class="glossary-classes"><code>{{ $group['en_class'] }}</code> → <code>{{ $group['pt_class'] }}</code></p>
+                    @endif
+                    <table>
+                        <thead><tr><th lang="en">{{ $t['study']['en'] }}</th><th lang="pt">{{ $t['study']['pt'] }}</th></tr></thead>
+                        <tbody>
+                            @foreach($group['rows'] as $row)
+                                <tr data-term="{{ $row['en'] }} {{ $row['pt'] }} {{ implode(' ', $row['variants']) }}">
+                                    <td lang="en"><code>{{ $row['en'] }}</code></td>
+                                    <td lang="pt"><code>{{ $row['pt'] }}</code>
+                                        @if($row['variants'] !== [])
+                                            <small>{{ $t['study']['also'] }}: {!! implode(' ', array_map(fn ($v) => '<code>' . e($v) . '</code>', $row['variants'])) !!}</small>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </section>
+            @endforeach
+        </div>
+    </main>
+</div>
+@endsection
