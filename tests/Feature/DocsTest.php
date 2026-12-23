@@ -144,7 +144,7 @@ class DocsTest extends TestCase
         $response = $this->get('/en/changelog');
 
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertStringContainsString("What's new", $response->getBody());
+        $this->assertStringContainsString('Every release of the Luany ecosystem', $response->getBody());
         $this->assertSame(404, $this->get('/xx/changelog')->getStatusCode());
     }
 }
