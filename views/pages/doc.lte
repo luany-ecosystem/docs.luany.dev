@@ -6,33 +6,7 @@
 @php($updated = $page['updated'] ? explode('-', $page['updated']) : null)
 <div class="reading-progress" aria-hidden="true"><span data-reading-progress></span></div>
 <div class="docs" data-doc="{{ $locale }}/{{ $page['slug'] }}">
-    <aside class="sidebar" data-sidebar>
-        <nav aria-label="{{ $t['ui']['docs'] }}">
-            @foreach($navigation as $section)
-                @php($here = in_array($page['slug'], array_column($section['pages'], 'slug'), true))
-                <details class="nav-group" data-nav-group="{{ $section['id'] }}" open{!! $here ? ' data-current' : '' !!}>
-                    <summary class="nav-section" title="{{ $t['ui']['toggle_section'] }}">{{ $section['title'] }} {!! icon('chevron', 14, 2) !!}</summary>
-                    <ul>
-                        @foreach($section['pages'] as $item)
-                            <li><a href="/{{ $locale }}/docs/{{ $item['slug'] }}" @class(['active' => $item['slug'] === $page['slug']])>{{ $item['title'] }}</a></li>
-                        @endforeach
-                    </ul>
-                </details>
-            @endforeach
-        </nav>
-        <script>
-            // Before paint: close the sections the reader closed (never the current one), then bring the current page into view.
-            (function () {
-                var closed = [];
-                try { closed = JSON.parse(localStorage.getItem('luany-nav-closed') || '[]'); } catch (e) {}
-                document.querySelectorAll('[data-nav-group]').forEach(function (d) {
-                    if (closed.indexOf(d.getAttribute('data-nav-group')) !== -1 && !d.hasAttribute('data-current')) d.open = false;
-                });
-                var side = document.querySelector('[data-sidebar]'), active = side && side.querySelector('a.active');
-                if (active && active.offsetTop > side.clientHeight * 0.6) side.scrollTop = active.offsetTop - side.clientHeight / 3;
-            }());
-        </script>
-    </aside>
+    @include('components.docs-sidebar', ['current' => $page['slug']])
     <div class="sidebar-scrim" data-toggle-sidebar></div>
 
     <main id="main" class="content">
@@ -57,6 +31,10 @@
                 @if($updated)
                     <span>{{ str_replace(':date', (int) $updated[2] . ' ' . $t['ui']['months'][(int) $updated[1] - 1] . ' ' . $updated[0], $t['ui']['updated']) }}</span>
                 @endif
+                <span class="read-state" data-read-state data-label-read="{{ $t['study']['mark_read'] }}" data-label-unread="{{ $t['study']['mark_unread'] }}">
+                    <span class="read-badge">{!! icon('check', 14, 2.4) !!} {{ $t['study']['read'] }}</span>
+                    <button type="button" data-read-toggle>{{ $t['study']['mark_read'] }}</button>
+                </span>
             </p>
             <div class="reading-tools" role="group" aria-label="{{ $t['ui']['reading_tools'] }}">
                 <button type="button" data-text-step="-1" title="{{ $t['ui']['text_smaller'] }}" aria-label="{{ $t['ui']['text_smaller'] }}"><span class="a-small">A</span></button>
@@ -76,6 +54,29 @@
         <article class="prose">
             {!! $page['html'] !!}
         </article>
+
+        @foreach($paths as $path)
+            <aside class="path-step" data-path-step="{{ $path['id'] }}" hidden aria-label="{{ $t['study']['path'] }}: {{ $path['title'] }}">
+                <div class="path-step-head">
+                    <a href="/{{ $locale }}/learn#{{ $path['id'] }}">{!! icon('compass', 15, 1.8) !!} {{ $t['study']['path'] }}: <strong>{{ $path['title'] }}</strong></a>
+                    <span>{{ str_replace([':n', ':total'], [$path['step'], $path['total']], $t['study']['step_of']) }}</span>
+                    <button type="button" data-path-leave title="{{ $t['study']['leave_path'] }}" aria-label="{{ $t['study']['leave_path'] }}">{!! icon('close', 14, 2) !!}</button>
+                </div>
+                <ol class="path-dots">
+                    @foreach($path['steps'] as $i => $step)
+                        <li @class(['current' => $i + 1 === $path['step']])><a href="/{{ $locale }}/docs/{{ $step['slug'] }}?path={{ $path['id'] }}" data-slug="{{ $step['slug'] }}" title="{{ $i + 1 }}. {{ $step['title'] }}"><span class="sr-only">{{ $i + 1 }}. {{ $step['title'] }}</span></a></li>
+                    @endforeach
+                </ol>
+                @if($path['next'])
+                    <a class="path-next" href="/{{ $locale }}/docs/{{ $path['next']['slug'] }}?path={{ $path['id'] }}">
+                        <small>{{ $t['study']['next_step'] }} · {{ str_replace(':n', (string) $path['next']['minutes'], $t['study']['minutes']) }}</small>
+                        <strong>{{ $path['next']['title'] }}</strong> {!! icon('arrow', 18, 2) !!}
+                    </a>
+                @else
+                    <p class="path-end">{!! icon('check', 16, 2.2) !!} {{ $t['study']['path_end'] }} <a href="/{{ $locale }}/learn">{{ $t['study']['all_paths'] }}</a></p>
+                @endif
+            </aside>
+        @endforeach
 
         <nav class="pager">
             @if($page['prev'])

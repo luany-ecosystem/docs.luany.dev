@@ -1,0 +1,55 @@
+@extends('layouts.main')
+
+@section('title', $t['study']['changelog_title'] . ' — Luany')
+
+@section('body')
+@php($months = $t['ui']['months'])
+@php($day = fn (string $date) => (int) substr($date, 8, 2) . ' ' . $months[(int) substr($date, 5, 2) - 1] . ' ' . substr($date, 0, 4))
+@php($byMonth = [])
+@foreach($releases as $release)
+    @php($byMonth[substr($release['date'], 0, 7)][] = $release)
+@endforeach
+<div class="docs docs--study">
+    @include('components.docs-sidebar', ['current' => null])
+    <div class="sidebar-scrim" data-toggle-sidebar></div>
+
+    <main id="main" class="content">
+        <button type="button" class="docs-menu" data-toggle-sidebar>{!! icon('menu', 16, 2) !!} {{ $t['ui']['docs'] }}</button>
+        <h1>{{ $t['study']['changelog_title'] }}</h1>
+        <p class="study-lead">{{ $t['study']['changelog_lead'] }}
+            @if($t['study']['changelog_lang'] !== '') {{ $t['study']['changelog_lang'] }} @endif
+        </p>
+
+        @if($releases === [])
+            <p class="release-empty">{{ $t['study']['changelog_empty'] }} <a href="{{ config('docs.github') }}" target="_blank" rel="noopener">GitHub</a></p>
+        @else
+            <div class="release-filter" role="group" aria-label="Packages">
+                <button type="button" data-release-filter="" aria-pressed="true">{{ $t['study']['changelog_all'] }}</button>
+                @foreach($repos as $repo => $label)
+                    <button type="button" data-release-filter="{{ $repo }}" aria-pressed="false">{{ $label }}</button>
+                @endforeach
+            </div>
+
+            @foreach($byMonth as $month => $items)
+                <section class="release-month" data-release-month>
+                    <h2>{{ $months[(int) substr($month, 5, 2) - 1] }} {{ substr($month, 0, 4) }}</h2>
+                    @foreach($items as $release)
+                        <article class="release" data-release="{{ $release['repo'] }}">
+                            <header>
+                                <span class="release-pkg">{{ $release['package'] }}</span>
+                                <a class="release-v" href="{{ $release['url'] }}" target="_blank" rel="noopener" title="{{ $t['study']['on_github'] }}">{{ $release['version'] }}</a>
+                                <time datetime="{{ $release['date'] }}">{{ $day($release['date']) }}</time>
+                            </header>
+                            <div class="prose release-notes">{!! $release['html'] !!}</div>
+                        </article>
+                    @endforeach
+                </section>
+            @endforeach
+
+            @if($fetchedAt)
+                <p class="release-synced">{{ str_replace(':date', $day(date('Y-m-d', $fetchedAt)), $t['study']['changelog_synced']) }}</p>
+            @endif
+        @endif
+    </main>
+</div>
+@endsection

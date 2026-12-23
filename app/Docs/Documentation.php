@@ -87,6 +87,65 @@ final class Documentation
         return $flat;
     }
 
+    /**
+     * Learning paths (manifest "paths"): ordered steps over existing pages, with reading time.
+     * Steps that name a missing page are skipped; a path left without steps is dropped.
+     *
+     * @return list<array{id: string, title: string, desc: string, minutes: int,
+     *                    steps: list<array{slug: string, title: string, minutes: int}>}>
+     */
+    public function paths(string $locale): array
+    {
+        $titles = array_column($this->pages($locale), 'title', 'slug');
+        $paths  = [];
+        foreach ($this->manifest()['paths'] ?? [] as $path) {
+            $steps = [];
+            foreach ((array) ($path['steps'] ?? []) as $slug) {
+                if (is_string($slug) && isset($titles[$slug]) && $this->exists($locale, $slug)) {
+                    $steps[] = ['slug' => $slug, 'title' => $titles[$slug], 'minutes' => $this->page($locale, $slug)['minutes']];
+                }
+            }
+            if ($steps === []) {
+                continue;
+            }
+            $paths[] = [
+                'id'      => (string) $path['id'],
+                'title'   => $this->title((array) ($path['title'] ?? []), $locale),
+                'desc'    => $this->title((array) ($path['desc'] ?? []), $locale),
+                'minutes' => array_sum(array_column($steps, 'minutes')),
+                'steps'   => $steps,
+            ];
+        }
+        return $paths;
+    }
+
+    /**
+     * The paths a page belongs to, with its position in each.
+     *
+     * @return list<array{id: string, title: string, step: int, total: int,
+     *                    steps: list<array{slug: string, title: string, minutes: int}>,
+     *                    next: ?array{slug: string, title: string, minutes: int}}>
+     */
+    public function pathsFor(string $locale, string $slug): array
+    {
+        $found = [];
+        foreach ($this->paths($locale) as $path) {
+            $index = array_search($slug, array_column($path['steps'], 'slug'), true);
+            if ($index === false) {
+                continue;
+            }
+            $found[] = [
+                'id'    => $path['id'],
+                'title' => $path['title'],
+                'step'  => $index + 1,
+                'total' => count($path['steps']),
+                'steps' => $path['steps'],
+                'next'  => $path['steps'][$index + 1] ?? null,
+            ];
+        }
+        return $found;
+    }
+
     public function exists(string $locale, string $slug): bool
     {
         return $this->hasLocale($locale)

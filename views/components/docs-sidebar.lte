@@ -1,0 +1,33 @@
+{{-- Docs sidebar: study links, then the manifest sections. $current = slug of the page shown, or null. --}}
+<aside class="sidebar" data-sidebar>
+    <ul class="nav-study">
+        <li><a href="/{{ $locale }}/learn" @class(['active' => ($study ?? null) === 'learn'])>{!! icon('compass', 16, 1.8) !!} {{ $t['study']['learn'] }}</a></li>
+        <li><a href="/{{ $locale }}/glossary" @class(['active' => ($study ?? null) === 'glossary'])>{!! icon('book', 16, 1.8) !!} {{ $t['study']['glossary'] }}</a></li>
+        <li><a href="/{{ $locale }}/changelog" @class(['active' => ($study ?? null) === 'changelog'])>{!! icon('sparkles', 16, 1.8) !!} {{ $t['study']['changelog'] }}</a></li>
+    </ul>
+    <nav aria-label="{{ $t['ui']['docs'] }}">
+        @foreach($navigation as $section)
+            @php($here = in_array($current, array_column($section['pages'], 'slug'), true))
+            <details class="nav-group" data-nav-group="{{ $section['id'] }}" open{!! $here ? ' data-current' : '' !!}>
+                <summary class="nav-section" title="{{ $t['ui']['toggle_section'] }}">{{ $section['title'] }} {!! icon('chevron', 14, 2) !!}</summary>
+                <ul>
+                    @foreach($section['pages'] as $item)
+                        <li><a href="/{{ $locale }}/docs/{{ $item['slug'] }}" data-slug="{{ $item['slug'] }}" @class(['active' => $item['slug'] === $current])>{{ $item['title'] }}</a></li>
+                    @endforeach
+                </ul>
+            </details>
+        @endforeach
+    </nav>
+    <script>
+        // Before paint: close the sections the reader closed (never the current one), then bring the current page into view.
+        (function () {
+            var closed = [];
+            try { closed = JSON.parse(localStorage.getItem('luany-nav-closed') || '[]'); } catch (e) {}
+            document.querySelectorAll('[data-nav-group]').forEach(function (d) {
+                if (closed.indexOf(d.getAttribute('data-nav-group')) !== -1 && !d.hasAttribute('data-current')) d.open = false;
+            });
+            var side = document.querySelector('[data-sidebar]'), active = side && side.querySelector('a.active');
+            if (active && active.offsetTop > side.clientHeight * 0.6) side.scrollTop = active.offsetTop - side.clientHeight / 3;
+        }());
+    </script>
+</aside>

@@ -1,0 +1,49 @@
+@extends('layouts.main')
+
+@section('title', $t['study']['learn_title'] . ' — Luany')
+
+@section('body')
+<div class="docs docs--study">
+    @include('components.docs-sidebar', ['current' => null])
+    <div class="sidebar-scrim" data-toggle-sidebar></div>
+
+    <main id="main" class="content">
+        <button type="button" class="docs-menu" data-toggle-sidebar>{!! icon('menu', 16, 2) !!} {{ $t['ui']['docs'] }}</button>
+        <h1>{{ $t['study']['learn_title'] }}</h1>
+        <p class="study-lead">{{ $t['study']['learn_lead'] }}</p>
+
+        <div class="paths">
+            @foreach($paths as $i => $path)
+                <section class="path-card" id="{{ $path['id'] }}" data-path="{{ $path['id'] }}">
+                    <header>
+                        <span class="path-num">{{ $i + 1 }}</span>
+                        <div>
+                            <h2>{{ $path['title'] }}</h2>
+                            <p>{{ $path['desc'] }}</p>
+                        </div>
+                    </header>
+                    <p class="path-facts">
+                        <span>{{ str_replace(':n', (string) count($path['steps']), $t['study']['steps']) }}</span>
+                        <span>{!! icon('clock', 14, 1.8) !!} {{ str_replace(':n', (string) $path['minutes'], $t['study']['minutes']) }}</span>
+                        <span class="path-progress" data-path-progress data-template="{{ $t['study']['progress'] }}"></span>
+                    </p>
+                    <div class="path-bar" aria-hidden="true"><span data-path-bar></span></div>
+                    <ol class="path-steps">
+                        @foreach($path['steps'] as $n => $step)
+                            <li><a href="/{{ $locale }}/docs/{{ $step['slug'] }}?path={{ $path['id'] }}" data-slug="{{ $step['slug'] }}">
+                                <span class="step-n">{{ $n + 1 }}</span>
+                                <span class="step-t">{{ $step['title'] }}</span>
+                                <span class="step-m">{{ str_replace(':n', (string) $step['minutes'], $t['study']['minutes']) }}</span>
+                            </a></li>
+                        @endforeach
+                    </ol>
+                    <a class="btn btn-primary path-go" data-path-go href="/{{ $locale }}/docs/{{ $path['steps'][0]['slug'] }}?path={{ $path['id'] }}"
+                       data-label-start="{{ $t['study']['start'] }}" data-label-continue="{{ $t['study']['continue'] }}" data-label-review="{{ $t['study']['review'] }}">
+                        <span data-path-go-label>{{ $t['study']['start'] }}</span> {!! icon('arrow', 16, 2) !!}
+                    </a>
+                </section>
+            @endforeach
+        </div>
+    </main>
+</div>
+@endsection

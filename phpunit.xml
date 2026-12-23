@@ -15,5 +15,6 @@
         <env name="APP_URL" value="http://localhost"/>
         <env name="DOCS_PATH" value="tests/fixtures/docs"/>
         <env name="DOCS_LIVE_VERSIONS" value="false"/>
+        <env name="DOCS_LIVE_RELEASES" value="false"/>
     </php>
 </phpunit>

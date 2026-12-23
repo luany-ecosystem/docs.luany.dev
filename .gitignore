@@ -10,6 +10,7 @@ composer.lock
 /storage/cache/views/*
 /storage/cache/docs/
 /storage/cache/versions.json
+/storage/cache/releases.json
 /storage/sessions/
 /storage/logs/*
 !/storage/cache/views/.gitkeep
