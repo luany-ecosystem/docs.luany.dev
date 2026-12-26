@@ -42,12 +42,19 @@ CI runs it against the `main` branch of the docs repository.
 
 ## Deploying
 
+With Docker (recommended): see [`deploy/README.md`](deploy/README.md). One FrankenPHP container
+behind your reverse proxy, the docs checkout mounted read-only, cron for `git pull` and the
+releases cache.
+
+Without Docker:
+
 1. Clone this repository and the docs repository on the server, `composer install --no-dev -o`.
 2. `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://docs.luany.dev`,
    `DOCS_PATH=/path/to/docs`.
 3. Point the web server's document root at `public/` (see the
    [deployment guide](https://docs.luany.dev/en/docs/deployment)).
-4. To publish new docs: `git -C /path/to/docs pull` — no restart or cache clear needed.
+4. `php bin/refresh-releases.php` once, then from cron every 6 hours (fills `/changelog`).
+5. To publish new docs: `git -C /path/to/docs pull`. No restart or cache clear needed.
 
 ## License
 

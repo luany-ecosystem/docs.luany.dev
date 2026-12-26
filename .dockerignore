@@ -1,0 +1,12 @@
+.git
+.github
+.env
+vendor
+node_modules
+content
+storage/cache/*
+storage/logs/*
+storage/sessions
+tests
+.phpunit.result.cache
+composer.lock
