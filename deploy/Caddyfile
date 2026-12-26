@@ -1,0 +1,22 @@
+{
+	# TLS is terminated by the reverse proxy in front (see deploy/README.md).
+	auto_https off
+	admin off
+	frankenphp
+}
+
+{$SERVER_NAME::80} {
+	root * /app/public
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options SAMEORIGIN
+		-Server
+	}
+	@assets path /assets/* /favicon.ico
+	header @assets Cache-Control "public, max-age=604800"
+
+	php_server
+}

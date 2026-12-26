@@ -147,8 +147,11 @@ final class Releases
         $this->write($cache);
 
         register_shutdown_function(function (): void {
+            // The visitor already has the page (PHP-FPM, FrankenPHP).
             if (function_exists('fastcgi_finish_request')) {
-                fastcgi_finish_request();   // the visitor already has the page
+                fastcgi_finish_request();
+            } elseif (function_exists('frankenphp_finish_request')) {
+                frankenphp_finish_request();
             }
             try {
                 $this->refresh();

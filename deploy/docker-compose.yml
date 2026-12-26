@@ -1,0 +1,24 @@
+# docs.luany.dev on a server where another stack already owns ports 80/443.
+# The site listens on 127.0.0.1:${DOCS_PORT:-8090}; the reverse proxy in front terminates TLS.
+name: luany-docs
+
+services:
+  docs:
+    build: ..
+    image: luany-docs:${DOCS_VERSION:-latest}
+    restart: unless-stopped
+    ports:
+      - "${DOCS_BIND:-127.0.0.1}:${DOCS_PORT:-8090}:80"
+    env_file: .env
+    environment:
+      DOCS_PATH: /docs
+    volumes:
+      - ${DOCS_CONTENT:-/srv/luany/docs}:/docs:ro
+      - cache:/app/storage/cache
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+volumes:
+  cache:
