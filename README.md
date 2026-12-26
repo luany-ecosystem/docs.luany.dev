@@ -36,7 +36,7 @@ CI runs it against the `main` branch of the docs repository.
 | Path | Role |
 | --- | --- |
 | `app/Docs/Documentation.php` | Reads the manifest, renders Markdown (CommonMark + GFM), heading ids, outline, link rewriting, callouts, search index, cache |
-| `app/Controllers/DocsController.php` | `/` → preferred language, `/{locale}`, `/{locale}/docs/{slug}`, `/{locale}/search.json` |
+| `app/Controllers/DocsController.php` | `/` → preferred language, `/{locale}`, `/{locale}/docs/{slug}`, `/{locale}/learn`, `/{locale}/glossary`, `/{locale}/changelog`, `/{locale}/search.json`, `/sitemap.xml`, `/robots.txt` |
 | `views/` | LTE layout, landing page, doc page, error pages |
 | `public/assets/` | Styles, theme toggle, search (`/` or Ctrl/Cmd + K), copy buttons, highlight.js |
 

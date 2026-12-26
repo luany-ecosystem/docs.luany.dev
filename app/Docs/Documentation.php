@@ -16,7 +16,7 @@ use League\CommonMark\MarkdownConverter;
 final class Documentation
 {
     /** Bumped when render() changes, so cached pages are rendered again. */
-    private const RENDER_VERSION = 3;
+    private const RENDER_VERSION = 4;
 
     /** Reading speed for the "N min" estimate (words of prose per minute; code is skimmed). */
     private const WORDS_PER_MINUTE = 200;
@@ -190,6 +190,7 @@ final class Documentation
             'minutes' => $rendered['minutes'],
             'updated' => $rendered['updated'],
             'tabs'    => $rendered['tabs'],
+            'description' => $rendered['description'] ?? '',
             'prev'    => $index > 0 ? array_intersect_key($pages[$index - 1], ['slug' => 1, 'title' => 1]) : null,
             'next'    => $index < count($pages) - 1 ? array_intersect_key($pages[$index + 1], ['slug' => 1, 'title' => 1]) : null,
         ];
@@ -334,7 +335,23 @@ final class Documentation
         // Wrap tables for horizontal scrolling on small screens.
         $html = str_replace(['<table>', '</table>'], ['<div class="table-wrap"><table>', '</table></div>'], $html);
 
-        return ['html' => $html, 'outline' => $outline, 'title' => $title, 'minutes' => $this->minutes($markdown), 'tabs' => $tabs];
+        return ['html' => $html, 'outline' => $outline, 'title' => $title, 'minutes' => $this->minutes($markdown), 'tabs' => $tabs, 'description' => self::summary($html)];
+    }
+
+    /** Meta description: the first paragraph as plain text, cut at a word near 160 characters. */
+    public static function summary(string $html): string
+    {
+        if (preg_match('#<p>(.*?)</p>#s', $html, $m) !== 1) {
+            return '';
+        }
+        $text = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($m[1]), ENT_QUOTES, 'UTF-8')));
+        if (mb_strlen($text) <= 160) {
+            return $text;
+        }
+        $cut = mb_substr($text, 0, 157);
+        $space = mb_strrpos($cut, ' ');
+
+        return rtrim($space !== false && $space > 100 ? mb_substr($cut, 0, $space) : $cut, " ,.;:—-") . '…';
     }
 
     /** Reading time: prose words at WORDS_PER_MINUTE; a code block counts as its lines / 10 minutes' worth of skimming. */

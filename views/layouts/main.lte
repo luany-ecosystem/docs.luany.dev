@@ -14,6 +14,13 @@
     <title>@yield('title', 'Luany')</title>
     <meta name="description" content="@yield('description', $t['landing']['meta_description'])">
     <meta name="theme-color" content="#05061A">
+    @if(!empty($canonical))
+        <link rel="canonical" href="{{ $canonical }}">
+        @foreach($alternates as $code => $href)
+            <link rel="alternate" hreflang="{{ $code }}" href="{{ $href }}">
+        @endforeach
+        <link rel="alternate" hreflang="x-default" href="{{ reset($alternates) }}">
+    @endif
 
     {{-- Appearance: resolve the theme before first paint (no flash). Pref: system | light | dark --}}
     <script>
@@ -35,7 +42,10 @@
     </script>
 
     {{-- Open Graph --}}
-    <meta property="og:type" content="website">
+    <meta property="og:type" content="{{ isset($page) ? 'article' : 'website' }}">
+    @if(!empty($canonical))
+        <meta property="og:url" content="{{ $canonical }}">
+    @endif
     <meta property="og:site_name" content="Luany">
     <meta property="og:title" content="@yield('title', 'Luany')">
     <meta property="og:description" content="@yield('description', $t['landing']['meta_description'])">
