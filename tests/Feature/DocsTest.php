@@ -147,4 +147,31 @@ class DocsTest extends TestCase
         $this->assertStringContainsString('Every release of the Luany ecosystem', $response->getBody());
         $this->assertSame(404, $this->get('/xx/changelog')->getStatusCode());
     }
+    public function test_pages_carry_canonical_hreflang_and_description(): void
+    {
+        $en = $this->get('/en/docs/installation')->getBody();
+        $this->assertMatchesRegularExpression('#<link rel="canonical" href="[^"]*/en/docs/installation">#', $en);
+        $this->assertMatchesRegularExpression('#hreflang="pt" href="[^"]*/pt/docs/installation"#', $en);
+        $this->assertMatchesRegularExpression('#hreflang="x-default" href="[^"]*/en/docs/installation"#', $en);
+        $this->assertMatchesRegularExpression('#<meta name="description" content="[^"]{20,}">#', $en);
+
+        $routing = $this->get('/en/docs/routing')->getBody();
+        $this->assertDoesNotMatchRegularExpression('#<link rel="alternate" hreflang="pt"[^>]*/pt/docs/routing#', $routing, 'no alternate for an untranslated page');
+    }
+
+    public function test_robots_and_sitemap(): void
+    {
+        $robots = $this->get('/robots.txt');
+        $this->assertSame(200, $robots->getStatusCode());
+        $this->assertStringContainsString('/sitemap.xml', $robots->getBody());
+
+        $sitemap = $this->get('/sitemap.xml');
+        $xml     = $sitemap->getBody();
+        $this->assertSame(200, $sitemap->getStatusCode());
+        $this->assertNotFalse(simplexml_load_string($xml), 'well-formed XML');
+        $this->assertStringContainsString('/en/docs/routing</loc>', $xml);
+        $this->assertStringContainsString('/pt/docs/installation</loc>', $xml);
+        $this->assertStringNotContainsString('/pt/docs/routing</loc>', $xml, 'untranslated pages are left out');
+        $this->assertStringContainsString('/pt/glossary</loc>', $xml);
+    }
 }

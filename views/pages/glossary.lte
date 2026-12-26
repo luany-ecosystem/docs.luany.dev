@@ -1,6 +1,7 @@
 @extends('layouts.main')
 
 @section('title', $t['study']['glossary_title'] . ' — Luany')
+@section('description', $t['study']['glossary_lead'])
 
 @section('body')
 @php($total = array_sum(array_map(fn ($g) => count($g['rows']), $groups)))

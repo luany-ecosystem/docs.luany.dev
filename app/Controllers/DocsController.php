@@ -25,7 +25,7 @@ class DocsController extends Controller
             abort(404);
         }
 
-        return view('pages.landing', $this->shared($locale) + [
+        return view('pages.landing', $this->shared($locale, path: '') + [
             'first'    => $this->docs->pages($locale)[0] ?? null,
             'packages' => ecosystem(),
         ]);
@@ -48,7 +48,7 @@ class DocsController extends Controller
 
         $page = $this->docs->page($locale, $slug);
 
-        return view('pages.doc', $this->shared($locale) + [
+        return view('pages.doc', $this->shared($locale, path: '/docs/' . $slug) + [
             'page'    => $page,
             'paths'   => $this->docs->pathsFor($locale, $slug),
             'editUrl' => str_replace(['{locale}', '{slug}'], [$locale, $slug], (string) config('docs.edit_url')),
@@ -60,7 +60,7 @@ class DocsController extends Controller
     {
         $this->localeOr404($locale);
 
-        return view('pages.learn', $this->shared($locale, 'learn') + ['paths' => $this->docs->paths($locale)]);
+        return view('pages.learn', $this->shared($locale, 'learn', '/learn') + ['paths' => $this->docs->paths($locale)]);
     }
 
     /** English ↔ Portuguese glossary, generated from the installed packages. */
@@ -68,7 +68,7 @@ class DocsController extends Controller
     {
         $this->localeOr404($locale);
 
-        return view('pages.glossary', $this->shared($locale, 'glossary') + ['groups' => $glossary->groups()]);
+        return view('pages.glossary', $this->shared($locale, 'glossary', '/glossary') + ['groups' => $glossary->groups()]);
     }
 
     /** What's new: GitHub releases of the ecosystem, newest first. */
@@ -76,7 +76,7 @@ class DocsController extends Controller
     {
         $this->localeOr404($locale);
 
-        return view('pages.changelog', $this->shared($locale, 'changelog') + [
+        return view('pages.changelog', $this->shared($locale, 'changelog', '/changelog') + [
             'releases'  => $releases->all(),
             'fetchedAt' => $releases->fetchedAt(),
             'repos'     => (array) config('docs.releases.repos', []),
@@ -94,6 +94,45 @@ class DocsController extends Controller
             ->header('Cache-Control', 'public, max-age=600');
     }
 
+    public function robots(): Response
+    {
+        return response("User-agent: *\nDisallow: /*/search.json\n\nSitemap: " . url('/sitemap.xml') . "\n")
+            ->header('Content-Type', 'text/plain; charset=UTF-8');
+    }
+
+    /** Every page in every locale it exists in, with its hreflang alternates. */
+    public function sitemap(): Response
+    {
+        $locales = array_keys($this->docs->locales());
+        $entries = [['', null], ['/learn', null], ['/glossary', null], ['/changelog', null]];
+        foreach ($this->docs->pages($locales[0]) as $page) {
+            $entries[] = ['/docs/' . $page['slug'], $page['slug']];
+        }
+
+        $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
+            . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">' . "\n";
+        foreach ($entries as [$path, $slug]) {
+            $in = array_values(array_filter($locales, fn (string $code) => $slug === null || $this->docs->exists($code, $slug)));
+            $links = '';
+            foreach ($in as $code) {
+                $links .= '    <xhtml:link rel="alternate" hreflang="' . $code . '" href="' . e(url('/' . $code . $path)) . '"/>' . "\n";
+            }
+            if ($in !== []) {
+                $links .= '    <xhtml:link rel="alternate" hreflang="x-default" href="' . e(url('/' . $in[0] . $path)) . '"/>' . "\n";
+            }
+            foreach ($in as $code) {
+                $updated = $slug !== null ? $this->docs->page($code, $slug)['updated'] : null;
+                $xml .= "  <url>\n    <loc>" . e(url('/' . $code . $path)) . "</loc>\n"
+                    . ($updated !== null ? "    <lastmod>{$updated}</lastmod>\n" : '')
+                    . $links . "  </url>\n";
+            }
+        }
+
+        return response($xml . "</urlset>\n")
+            ->header('Content-Type', 'application/xml; charset=UTF-8')
+            ->header('Cache-Control', 'public, max-age=3600');
+    }
+
     private function localeOr404(string $locale): void
     {
         if (!$this->docs->hasLocale($locale)) {
@@ -103,11 +142,25 @@ class DocsController extends Controller
 
     /**
      * @param ?string $study the study page being shown (learn, glossary, changelog): the language switch keeps it
+     * @param ?string $path  the page's path after the locale ("/docs/routing"); gives the canonical URL and the
+     *                       hreflang alternates (only the locales the page exists in)
      * @return array<string, mixed>
      */
-    private function shared(string $locale, ?string $study = null): array
+    private function shared(string $locale, ?string $study = null, ?string $path = null): array
     {
+        $alternates = [];
+        if ($path !== null) {
+            $slug = str_starts_with($path, '/docs/') ? substr($path, 6) : null;
+            foreach (array_keys($this->docs->locales()) as $code) {
+                if ($slug === null || $this->docs->exists($code, $slug)) {
+                    $alternates[$code] = url('/' . $code . $path);
+                }
+            }
+        }
+
         return [
+            'canonical'  => $alternates[$locale] ?? null,
+            'alternates' => $alternates,
             'study'      => $study,
             'locale'     => $locale,
             'locales'    => $this->docs->locales(),

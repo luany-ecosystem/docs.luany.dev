@@ -1,6 +1,7 @@
 @extends('layouts.main')
 
 @section('title', $page['title'] . ' — Luany')
+@section('description', $page['description'] ?: $t['landing']['meta_description'])
 
 @section('body')
 @php($updated = $page['updated'] ? explode('-', $page['updated']) : null)
