@@ -156,9 +156,9 @@ return [
         ],
 
         'stats' => [
-            ['value' => 1798, 'text' => 'automated tests across the five ecosystem packages.'],
+            ['value' => 1979, 'text' => 'automated tests across the five ecosystem packages.'],
             ['value' => 3,    'text' => 'databases — SQLite, MySQL and PostgreSQL — tested on every change.'],
-            ['value' => 88,   'text' => 'documentation pages, in English and Portuguese.'],
+            ['value' => 92,   'text' => 'documentation pages, in English and Portuguese.'],
         ],
 
         'eco_eyebrow' => 'Ecosystem',
