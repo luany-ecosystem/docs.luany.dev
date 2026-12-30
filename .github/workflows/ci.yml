@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 2.x]
   pull_request:
-    branches: [main]
+    branches: [main, 2.x]
 
 jobs:
   test:
@@ -37,6 +37,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: luany-ecosystem/docs
+          ref: ${{ (github.base_ref || github.ref_name) == '2.x' && '2.x' || 'main' }}
           path: content
 
       - uses: shivammathur/setup-php@v2
@@ -46,5 +47,8 @@ jobs:
 
       - run: composer install --no-interaction --prefer-dist
 
+      - name: Install the CLI, for the commands in the pages
+        run: composer global require --no-interaction "luany/cli:${{ (github.base_ref || github.ref_name) == '2.x' && '^2.0@dev' || '^1.26' }}"
+
       - name: Render every page
-        run: php bin/check-content.php
+        run: php bin/check-content.php --luany="$(composer global config bin-dir --absolute --quiet)/luany"

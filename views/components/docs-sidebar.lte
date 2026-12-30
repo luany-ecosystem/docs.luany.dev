@@ -2,7 +2,6 @@
 <aside class="sidebar" data-sidebar>
     <ul class="nav-study">
         <li><a href="/{{ $locale }}/learn" @class(['active' => ($study ?? null) === 'learn'])>{!! icon('compass', 16, 1.8) !!} {{ $t['study']['learn'] }}</a></li>
-        <li><a href="/{{ $locale }}/glossary" @class(['active' => ($study ?? null) === 'glossary'])>{!! icon('book', 16, 1.8) !!} {{ $t['study']['glossary'] }}</a></li>
         <li><a href="/{{ $locale }}/changelog" @class(['active' => ($study ?? null) === 'changelog'])>{!! icon('sparkles', 16, 1.8) !!} {{ $t['study']['changelog'] }}</a></li>
     </ul>
     <nav aria-label="{{ $t['ui']['docs'] }}">

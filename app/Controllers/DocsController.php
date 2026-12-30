@@ -4,7 +4,6 @@ namespace App\Controllers;
 
 use App\Docs\Copy;
 use App\Docs\Documentation;
-use App\Docs\Glossary;
 use App\Docs\Releases;
 use Luany\Core\Http\Request;
 use Luany\Core\Http\Response;
@@ -63,14 +62,6 @@ class DocsController extends Controller
         return view('pages.learn', $this->shared($locale, 'learn', '/learn') + ['paths' => $this->docs->paths($locale)]);
     }
 
-    /** English ↔ Portuguese glossary, generated from the installed packages. */
-    public function glossary(string $locale, Glossary $glossary): string
-    {
-        $this->localeOr404($locale);
-
-        return view('pages.glossary', $this->shared($locale, 'glossary', '/glossary') + ['groups' => $glossary->groups()]);
-    }
-
     /** What's new: GitHub releases of the ecosystem, newest first. */
     public function changelog(string $locale, Releases $releases): string
     {
@@ -104,7 +95,7 @@ class DocsController extends Controller
     public function sitemap(): Response
     {
         $locales = array_keys($this->docs->locales());
-        $entries = [['', null], ['/learn', null], ['/glossary', null], ['/changelog', null]];
+        $entries = [['', null], ['/learn', null], ['/changelog', null]];
         foreach ($this->docs->pages($locales[0]) as $page) {
             $entries[] = ['/docs/' . $page['slug'], $page['slug']];
         }
@@ -141,7 +132,7 @@ class DocsController extends Controller
     }
 
     /**
-     * @param ?string $study the study page being shown (learn, glossary, changelog): the language switch keeps it
+     * @param ?string $study the study page being shown (learn, changelog): the language switch keeps it
      * @param ?string $path  the page's path after the locale ("/docs/routing"); gives the canonical URL and the
      *                       hreflang alternates (only the locales the page exists in)
      * @return array<string, mixed>

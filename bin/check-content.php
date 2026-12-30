@@ -4,7 +4,10 @@
  * Checks the documentation checkout: every page in manifest.json renders,
  * and every internal link points to an existing page and heading.
  *
- *   php bin/check-content.php [path]      (default: DOCS_PATH or content/)
+ *   php bin/check-content.php [path] [--luany=path]      (default: DOCS_PATH or content/)
+ *
+ * With --luany (the luany executable), every `luany <command>` in the pages
+ * must exist in that CLI.
  *
  * Missing pages in the default locale are errors; untranslated pages in
  * other locales are reported as warnings. Exit code 1 on any error.
@@ -15,7 +18,15 @@ use App\Docs\Documentation;
 require dirname(__DIR__) . '/vendor/autoload.php';
 
 $root = dirname(__DIR__);
-$path = $argv[1] ?? (getenv('DOCS_PATH') ?: 'content');
+$args = array_slice($argv, 1);
+$cli  = null;
+foreach ($args as $i => $arg) {
+    if (str_starts_with($arg, '--luany=')) {
+        $cli = substr($arg, 8);
+        unset($args[$i]);
+    }
+}
+$path = array_values($args)[0] ?? (getenv('DOCS_PATH') ?: 'content');
 if ($path[0] !== '/') {
     // Relative to the current directory first, then to the project root.
     $path = is_dir(getcwd() . '/' . $path) ? getcwd() . '/' . $path : $root . '/' . $path;
@@ -92,6 +103,33 @@ foreach ((array) ($manifest['paths'] ?? []) as $n => $learn) {
     foreach ((array) ($learn['steps'] ?? []) as $step) {
         if (!in_array($step, $known, true)) {
             $errors[] = "manifest.json: path \"{$id}\" names a page that is not in the manifest: {$step}";
+        }
+    }
+}
+
+// Commands: `luany make:model` in a page exists in the CLI (doctr: the example of a typo).
+if ($cli !== null) {
+    exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($cli) . ' list', $list, $status);
+    $list = preg_replace('/\e\[[0-9;]*m/', '', implode("\n", $list));
+    preg_match_all('/^\s+([a-z]+(?:[:-][a-z]+)*)\b/m', (string) $list, $m);
+    $commands = array_merge($m[1], ['list', 'help', 'doctr']);
+    if ($status !== 0 || !in_array('migrate', $commands, true)) {
+        $errors[] = "{$cli} list did not give the commands";
+        $rendered = array_map(fn () => [], $rendered);
+    }
+    foreach (array_keys($rendered) as $locale) {
+        foreach (array_keys($rendered[$locale]) as $slug) {
+            foreach (file(rtrim($path, '/') . "/{$locale}/{$slug}.md") ?: [] as $n => $line) {
+                $code = [$line];
+                if (preg_match('/^\s*(?:\$ )?(?:vendor\/bin\/)?luany /', $line) !== 1) {
+                    preg_match_all('/`([^`]+)`/', $line, $m);
+                    $code = $m[1];
+                }
+                preg_match_all('/(?:^|\s|bin\/)luany ([a-z]+(?:[:-][a-z]+)*)(?![\w*:-])/m', implode("\n", $code), $m);
+                foreach (array_diff($m[1], $commands) as $unknown) {
+                    $errors[] = "{$locale}/{$slug}.md:" . ($n + 1) . " names a command that does not exist: luany {$unknown}";
+                }
+            }
         }
     }
 }
