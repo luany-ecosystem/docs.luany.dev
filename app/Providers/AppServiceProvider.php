@@ -3,7 +3,6 @@
 namespace App\Providers;
 
 use App\Docs\Documentation;
-use App\Docs\Glossary;
 use App\Docs\Releases;
 use App\Docs\Versions;
 use Luany\Framework\Application;
@@ -21,8 +20,6 @@ class AppServiceProvider extends ServiceProvider
 
             return new Documentation($path, $app->storagePath('cache/docs'));
         });
-
-        $app->singleton(Glossary::class, fn (Application $app) => new Glossary($app->basePath('vendor')));
 
         $app->singleton(Releases::class, fn (Application $app) => new Releases(
             $app->storagePath('cache/releases.json'),

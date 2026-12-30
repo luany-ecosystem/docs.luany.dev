@@ -118,7 +118,6 @@
     // ── 3. Docs ───────────────────────────────────────────────────────────
     var D = script ? script.dataset : {};
     T.linkCopied = D.linkCopied || 'Link copied';
-    var LOCALE = D.locale || 'en';
     function stored(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
     function store(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
 
@@ -145,8 +144,7 @@
         btn.className = 'copy-btn';
         btn.textContent = T.copy;
         btn.addEventListener('click', function () {
-            var pre = typeof target === 'function' ? target() : target;
-            copy(($('code', pre) || pre).innerText, btn, function (on) { btn.textContent = on ? T.copied : T.copy; });
+            copy(($('code', target) || target).innerText, btn, function (on) { btn.textContent = on ? T.copied : T.copy; });
         });
         return btn;
     }
@@ -167,60 +165,10 @@
 
     // Plain blocks: label + copy button
     $$('.prose pre').forEach(function (pre) {
-        if (pre.parentNode.hasAttribute('data-code-tabs')) return;
         var lang = langOf(pre);
         if (lang) pre.appendChild(label(lang));
         pre.appendChild(copyButton(pre));
     });
-
-    // Português ⇄ English: one choice for every block on every page
-    var groups = $$('[data-code-tabs]');
-    var variant = stored('luany-code') || (LOCALE === 'pt' ? 'pt' : 'en');
-    function showVariant(v) {
-        variant = v;
-        groups.forEach(function (g) {
-            $$('pre', g).forEach(function (pre) { pre.hidden = pre.dataset.variant !== v; });
-            $$('[role="tab"]', g).forEach(function (b) {
-                var on = b.dataset.variant === v;
-                b.setAttribute('aria-selected', on ? 'true' : 'false');
-                b.tabIndex = on ? 0 : -1;
-            });
-        });
-    }
-    groups.forEach(function (g) {
-        var bar = document.createElement('div');
-        bar.className = 'code-tabs-bar';
-        var list = document.createElement('div');
-        list.setAttribute('role', 'tablist');
-        list.setAttribute('aria-label', D.codeChoice || 'Language of the examples');
-        [['pt', D.codePt || 'Português'], ['en', D.codeEn || 'English']].forEach(function (pair) {
-            var b = document.createElement('button');
-            b.type = 'button';
-            b.setAttribute('role', 'tab');
-            b.dataset.variant = pair[0];
-            b.textContent = pair[1];
-            b.addEventListener('click', function () {
-                // Keep the clicked bar where it is while every block changes height.
-                var before = bar.getBoundingClientRect().top;
-                showVariant(pair[0]);
-                store('luany-code', pair[0]);
-                window.scrollBy(0, bar.getBoundingClientRect().top - before);
-            });
-            b.addEventListener('keydown', function (e) {
-                if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-                    var other = $('[role="tab"]:not([aria-selected="true"])', list);
-                    if (other) { other.click(); other.focus(); }
-                }
-            });
-            list.appendChild(b);
-        });
-        bar.appendChild(list);
-        var lang = langOf($('pre', g));
-        if (lang) bar.appendChild(label(lang));
-        bar.appendChild(copyButton(function () { return $('pre:not([hidden])', g); }));
-        g.insertBefore(bar, g.firstChild);
-    });
-    if (groups.length) showVariant(variant);
 
     // Toast ("Link copied")
     var toastTimer;
@@ -348,7 +296,7 @@
         });
     }
 
-    // ── Study: pages read, learning paths, glossary filter, release filter ──
+    // ── Study: pages read, learning paths, release filter ──
     // Everything stays in this browser (localStorage); nothing is sent anywhere.
     function foldText(v) {
         return String(v).toLowerCase().split('').map(function (c) { return c.normalize('NFD').replace(/[\u0300-\u036f]/g, '') || c; }).join('');
@@ -413,27 +361,6 @@
     }
     paintRead();
     window.addEventListener('storage', function (e) { if (e.key === 'luany-read') paintRead(); });   // other tabs
-
-    // Glossary: filter as you type (accents and case ignored)
-    var gFilter = $('[data-glossary-filter]');
-    if (gFilter) {
-        var gRows = $$('tr[data-term]').map(function (tr) { return { tr: tr, hay: foldText(tr.dataset.term) }; });
-        var gCount = $('[data-glossary-count]'), gEmpty = $('[data-glossary-empty]');
-        var applyGlossary = function () {
-            var q = foldText(gFilter.value.trim()), shown = 0;
-            gRows.forEach(function (r) { var on = !q || r.hay.indexOf(q) !== -1; r.tr.hidden = !on; if (on) shown++; });
-            $$('[data-glossary-group]').forEach(function (g) {
-                var any = $$('tr[data-term]', g).some(function (tr) { return !tr.hidden; });
-                g.hidden = !any;
-                var chip = $('[data-glossary-chip="' + g.id + '"]');
-                if (chip) chip.hidden = !any;
-            });
-            if (gCount) gCount.textContent = gCount.dataset.template.replace(':n', shown);
-            if (gEmpty) { gEmpty.hidden = shown > 0; $('[data-glossary-query]', gEmpty).textContent = gFilter.value.trim(); }
-        };
-        gFilter.addEventListener('input', applyGlossary);
-        if (gFilter.value) applyGlossary();
-    }
 
     // What's new: filter by package
     var rButtons = $$('[data-release-filter]');

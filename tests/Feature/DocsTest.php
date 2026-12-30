@@ -126,19 +126,6 @@ class DocsTest extends TestCase
         $this->assertStringContainsString('data-read-state', $html);
     }
 
-    public function test_glossary_page_shows_terms_from_the_packages(): void
-    {
-        $response = $this->get('/pt/glossary');
-        $html     = $response->getBody();
-
-        $this->assertSame(200, $response->getStatusCode());
-        $this->assertStringContainsString('<code>view()</code>', $html);
-        $this->assertStringContainsString('<code>vista()</code>', $html);
-        $this->assertStringContainsString('<code>@se</code>', $html);
-        $this->assertStringContainsString('<code>obrigatorio</code>', $html);
-        $this->assertStringContainsString('href="/en/glossary"', $html);
-    }
-
     public function test_changelog_page_renders_without_releases(): void
     {
         $response = $this->get('/en/changelog');
@@ -172,6 +159,6 @@ class DocsTest extends TestCase
         $this->assertStringContainsString('/en/docs/routing</loc>', $xml);
         $this->assertStringContainsString('/pt/docs/installation</loc>', $xml);
         $this->assertStringNotContainsString('/pt/docs/routing</loc>', $xml, 'untranslated pages are left out');
-        $this->assertStringContainsString('/pt/glossary</loc>', $xml);
+        $this->assertStringContainsString('/pt/learn</loc>', $xml);
     }
 }

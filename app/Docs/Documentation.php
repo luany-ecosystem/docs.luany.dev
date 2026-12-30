@@ -169,7 +169,7 @@ final class Documentation
         $cached = $this->cachePath . '/' . $locale . '-' . $slug . '-' . filemtime($file) . '-r' . self::RENDER_VERSION . '.php';
 
         if (is_file($cached)) {
-            /** @var array{html: string, outline: list<array{level: int, id: string, text: string}>, title: string, minutes: int, updated: ?string, tabs: bool} $rendered */
+            /** @var array{html: string, outline: list<array{level: int, id: string, text: string}>, title: string, minutes: int, updated: ?string} $rendered */
             $rendered = require $cached;
         } else {
             $rendered = $this->render((string) file_get_contents($file), $locale);
@@ -189,7 +189,6 @@ final class Documentation
             'outline' => $rendered['outline'],
             'minutes' => $rendered['minutes'],
             'updated' => $rendered['updated'],
-            'tabs'    => $rendered['tabs'],
             'description' => $rendered['description'] ?? '',
             'prev'    => $index > 0 ? array_intersect_key($pages[$index - 1], ['slug' => 1, 'title' => 1]) : null,
             'next'    => $index < count($pages) - 1 ? array_intersect_key($pages[$index + 1], ['slug' => 1, 'title' => 1]) : null,
@@ -268,32 +267,10 @@ final class Documentation
      */
     private function render(string $markdown, string $locale): array
     {
-        // A fence marked "pt" (```php pt) is the Portuguese version of the
-        // block just above it: CommonMark keeps only the first word of the
-        // info string, so it becomes language-php-pt and is paired below.
-        $source = (string) preg_replace('/^(\s{0,3}(?:`{3,}|~{3,}))\s*([\w-]+)[ \t]+pt[ \t]*$/m', '$1$2-pt', $markdown);
-
-        $html = $this->converter()->convert($source)->getContent();
+        $html = $this->converter()->convert($markdown)->getContent();
 
         // Code blocks without a language stay plain text (no guessing by the highlighter).
         $html = str_replace('<pre><code>', '<pre><code class="language-plaintext">', $html);
-
-        // English block followed by its Portuguese version → one block with tabs.
-        $tabs = false;
-        $html = (string) preg_replace_callback(
-            // (?:(?!</code>).)* never leaves its own block: no pairing across the text between two blocks.
-            '#<pre><code class="language-([\w-]+)">((?:(?!</code>).)*)</code></pre>\s*<pre><code class="language-\1-pt">((?:(?!</code>).)*)</code></pre>#s',
-            function (array $m) use (&$tabs): string {
-                $tabs = true;
-                return '<div class="code-tabs" data-code-tabs>'
-                    . '<pre data-variant="en"><code class="language-' . $m[1] . '">' . $m[2] . '</code></pre>'
-                    . '<pre data-variant="pt"><code class="language-' . $m[1] . '">' . $m[3] . '</code></pre>'
-                    . '</div>';
-            },
-            $html
-        );
-        // A "pt" block with no English block above it is shown as a normal block.
-        $html = (string) preg_replace('#<code class="language-([\w-]+)-pt">#', '<code class="language-$1">', $html);
 
         // Heading ids + outline (h2/h3), unique per page.
         $outline = [];
@@ -335,7 +312,7 @@ final class Documentation
         // Wrap tables for horizontal scrolling on small screens.
         $html = str_replace(['<table>', '</table>'], ['<div class="table-wrap"><table>', '</table></div>'], $html);
 
-        return ['html' => $html, 'outline' => $outline, 'title' => $title, 'minutes' => $this->minutes($markdown), 'tabs' => $tabs, 'description' => self::summary($html)];
+        return ['html' => $html, 'outline' => $outline, 'title' => $title, 'minutes' => $this->minutes($markdown), 'description' => self::summary($html)];
     }
 
     /** Meta description: the first paragraph as plain text, cut at a word near 160 characters. */

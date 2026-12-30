@@ -265,7 +265,6 @@
                         @endforeach
                         <ul class="mega-list mega-study">
                             <li><a class="mega-item mega-item--plain" href="/{{ $locale }}/learn">{!! icon('compass', 15, 1.8) !!} <strong>{{ $t['study']['learn'] }}</strong></a></li>
-                            <li><a class="mega-item mega-item--plain" href="/{{ $locale }}/glossary">{!! icon('book', 15, 1.8) !!} <strong>{{ $t['study']['glossary'] }}</strong></a></li>
                             <li><a class="mega-item mega-item--plain" href="/{{ $locale }}/changelog">{!! icon('sparkles', 15, 1.8) !!} <strong>{{ $t['study']['changelog'] }}</strong></a></li>
                         </ul>
                         <div class="mega-foot"><a class="text-link" href="/{{ $locale }}/docs">{{ $t['ui']['all_docs'] }} {!! icon('arrow', 16, 2) !!}</a></div>
@@ -314,7 +313,6 @@
         @if($sections !== [])
             <ul class="drawer-list drawer-study">
                 <li><a href="/{{ $locale }}/learn"><span class="icon-badge">{!! icon('compass', 16, 1.8) !!}</span>{{ $t['study']['learn'] }}</a></li>
-                <li><a href="/{{ $locale }}/glossary"><span class="icon-badge">{!! icon('book', 16, 1.8) !!}</span>{{ $t['study']['glossary'] }}</a></li>
                 <li><a href="/{{ $locale }}/changelog"><span class="icon-badge">{!! icon('sparkles', 16, 1.8) !!}</span>{{ $t['study']['changelog'] }}</a></li>
             </ul>
         @endif

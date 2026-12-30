@@ -25,18 +25,20 @@ Edits to the Markdown show up on the next request — rendered pages are cached 
 
 ```bash
 php bin/check-content.php ../docs
+php bin/check-content.php ../docs --luany="$(command -v luany)"      # also the commands in the pages
 ```
 
 Renders every page in the manifest and fails on missing English pages, links to pages that do
 not exist and anchors that point to no heading. Untranslated pages are listed as warnings.
-CI runs it against the `main` branch of the docs repository.
+With `--luany`, it also fails on a `luany` command that the CLI does not have.
+CI runs it against the same branch of the docs repository (`main` or `2.x`).
 
 ## How it works
 
 | Path | Role |
 | --- | --- |
 | `app/Docs/Documentation.php` | Reads the manifest, renders Markdown (CommonMark + GFM), heading ids, outline, link rewriting, callouts, search index, cache |
-| `app/Controllers/DocsController.php` | `/` → preferred language, `/{locale}`, `/{locale}/docs/{slug}`, `/{locale}/learn`, `/{locale}/glossary`, `/{locale}/changelog`, `/{locale}/search.json`, `/sitemap.xml`, `/robots.txt` |
+| `app/Controllers/DocsController.php` | `/` → preferred language, `/{locale}`, `/{locale}/docs/{slug}`, `/{locale}/learn`, `/{locale}/changelog`, `/{locale}/search.json`, `/sitemap.xml`, `/robots.txt` |
 | `views/` | LTE layout, landing page, doc page, error pages |
 | `public/assets/` | Styles, theme toggle, search (`/` or Ctrl/Cmd + K), copy buttons, highlight.js |
 

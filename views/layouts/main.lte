@@ -94,8 +94,7 @@
         <script src="{{ asset_v('js/illustrations.js') }}"></script>
     @endif
     <script src="{{ asset_v('js/app.js') }}" data-copy="{{ $t['ui']['copy'] }}" data-copied="{{ $t['ui']['copied'] }}"
-            data-link-copied="{{ $t['ui']['link_copied'] }}" data-code-pt="{{ $t['ui']['code_pt'] }}" data-code-en="{{ $t['ui']['code_en'] }}"
-            data-code-choice="{{ $t['ui']['code_choice'] }}" data-locale="{{ $locale }}"></script>
+            data-link-copied="{{ $t['ui']['link_copied'] }}"></script>
     @scripts
 </body>
 </html>
