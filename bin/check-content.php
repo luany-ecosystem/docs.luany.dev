@@ -119,9 +119,15 @@ if ($cli !== null) {
     }
     foreach (array_keys($rendered) as $locale) {
         foreach (array_keys($rendered[$locale]) as $slug) {
+            $fence = false;
             foreach (file(rtrim($path, '/') . "/{$locale}/{$slug}.md") ?: [] as $n => $line) {
-                $code = [$line];
-                if (preg_match('/^\s*(?:\$ )?(?:vendor\/bin\/)?luany /', $line) !== 1) {
+                if (preg_match('/^\s*(?:```|~~~)/', $line) === 1) {
+                    $fence = !$fence;
+                    continue;
+                }
+                // A code block: the whole line, without its comment. Text: what is between backticks.
+                $code = [preg_replace('/(?:^|\s)(?:#|\/\/).*$/', '', $line)];
+                if (!$fence) {
                     preg_match_all('/`([^`]+)`/', $line, $m);
                     $code = $m[1];
                 }
